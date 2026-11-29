@@ -170,7 +170,7 @@
         <cxf.json.bind-api.version>3.0.4</cxf.json.bind-api.version>
         <cxf.jsr250.api.version>1.0</cxf.jsr250.api.version>
         <cxf.junit.version>4.13.2</cxf.junit.version>
-        <cxf.junit5.version>5.14.4</cxf.junit5.version>
+        <cxf.junit5.version>5.14.5</cxf.junit5.version>
         <cxf.kerby.version>2.1.2</cxf.kerby.version>
         <cxf.ldapsdk.version>7.0.6</cxf.ldapsdk.version>
         <cxf.littleproxy.version>2.9.1</cxf.littleproxy.version>
