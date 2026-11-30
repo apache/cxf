@@ -24,9 +24,8 @@
             <ref bean="testStore"/>
         </wsrm-mgr:store>
     </wsrm-mgr:rmManager>
-    <wsrm-mgr:jdbcStore id="testStore" dataSource="testStoreDS"/>
-    <bean id="testStoreDS" class="org.apache.derby.jdbc.EmbeddedDataSource">
-    	<property name="databaseName" value="target/wsrmdb2"/>
-    	<property name="createDatabase" value="create"/>
+    <wsrm-mgr:jdbcStore id="testStore" dataSource="testStoreDS" tableExistsState="42S01"/>
+    <bean id="testStoreDS" class="org.h2.jdbcx.JdbcDataSource">
+        <property name="url" value="jdbc:h2:~/wsrmdb2;MODE=Derby;"/>
     </bean>
 </beans>

@@ -22,9 +22,8 @@ package org.apache.cxf.ws.rm.persistence.jdbc;
 import java.sql.Connection;
 import java.sql.SQLException;
 
-import org.apache.derby.jdbc.EmbeddedConnectionPoolDataSource;
+import org.h2.jdbcx.JdbcDataSource;
 
-import org.junit.AfterClass;
 import org.junit.BeforeClass;
 
 /**
@@ -35,28 +34,15 @@ public class RMTxStorePooledConnectionTest extends RMTxStoreTestBase {
     public static void setUpOnce() {
         RMTxStoreTestBase.setUpOnce();
 
-        RMTxStore.deleteDatabaseFiles("rmdbpc", true);
-
-        EmbeddedConnectionPoolDataSource ds = new EmbeddedConnectionPoolDataSource();
-        ds.setDatabaseName("rmdbpc");
-        ds.setCreateDatabase("create");
+        JdbcDataSource ds = new JdbcDataSource();
+        ds.setUrl("jdbc:h2:~/rmdbpc;MODE=Derby;");
 
         store = new RMTxStore();
+        store.setTableExistsState("42S01");
+        store.setSchemaName("rmdbpc");
         store.setDataSource(ds);
         store.setKeepConnection(false);
         store.init();
-    }
-
-    @AfterClass
-    public static void tearDownOnce() {
-        /*
-        try {
-            store.getConnection().close();
-        } catch (SQLException ex) {
-            ex.printStackTrace();
-        }
-        */
-        RMTxStore.deleteDatabaseFiles("rmdbpc", false);
     }
 
     @Override
