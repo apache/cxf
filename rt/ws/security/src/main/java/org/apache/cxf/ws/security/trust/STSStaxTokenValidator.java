@@ -99,32 +99,47 @@ public class STSStaxTokenValidator
                                                  final SamlAssertionWrapper samlAssertionWrapper,
                                                  final InboundSecurityToken subjectSecurityToken,
                                                  final TokenContext tokenContext) throws WSSecurityException {
-        // Check conditions
-        checkConditions(samlAssertionWrapper);
+        final SoapMessage message =
+            (SoapMessage)tokenContext.getWssSecurityProperties().getMsgContext();
 
-        // Check OneTimeUse Condition
+        final boolean stsValidated;
+        if (alwaysValidateToSts) {
+            // The STS validates the assertion, as with STSTokenValidator(true), so only its validity period and
+            // its schema are checked locally
+            checkConditions(samlAssertionWrapper);
+            validateAssertion(samlAssertionWrapper);
+
+            validateTokenToSTS(samlAssertionWrapper.getElement(), message);
+            stsValidated = true;
+        } else {
+            // Check conditions, including the audience restrictions
+            checkConditions(samlAssertionWrapper,
+                            tokenContext.getWssSecurityProperties().getAudienceRestrictions());
+
+            // Check the AuthnStatements of the assertion (if any)
+            checkAuthnStatements(samlAssertionWrapper);
+
+            // Check the Subject Confirmation requirements
+            verifySubjectConfirmationMethod(samlAssertionWrapper);
+
+            // Validate the assertion against schemas/profiles
+            validateAssertion(samlAssertionWrapper);
+            stsValidated = false;
+        }
+
+        // Check OneTimeUse Condition. This must come after the other checks, and after the STS has validated the
+        // assertion, as it caches the Assertion ID, and caching the ID of an Assertion that is then rejected
+        // would let an attacker poison the cache against a genuine Assertion with the same ID. WSS4J has already
+        // verified the signature of the assertion and the trust of its issuer before calling this validator.
+        // verify() below only checks the trust of the subject's key, and is only called when the token is used
+        // for a signature, so this check can not be moved there without losing it for other assertions.
         checkOneTimeUse(samlAssertionWrapper,
                         tokenContext.getWssSecurityProperties().getSamlOneTimeUseReplayCache());
-
-        // Validate the assertion against schemas/profiles
-        validateAssertion(samlAssertionWrapper);
 
         Crypto sigVerCrypto = null;
         if (samlAssertionWrapper.isSigned()) {
             sigVerCrypto = tokenContext.getWssSecurityProperties().getSignatureVerificationCrypto();
         }
-
-        final SoapMessage message =
-            (SoapMessage)tokenContext.getWssSecurityProperties().getMsgContext();
-
-        // Validate to STS if required
-        boolean valid = false;
-        if (alwaysValidateToSts) {
-            Element tokenElement = samlAssertionWrapper.getElement();
-            validateTokenToSTS(tokenElement, message);
-            valid = true;
-        }
-        final boolean stsValidated = valid;
 
         SamlSecurityTokenImpl securityToken = new SamlSecurityTokenImpl(
                 samlAssertionWrapper, subjectSecurityToken,
