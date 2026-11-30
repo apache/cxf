@@ -2007,9 +2007,9 @@
                     <optional>true</optional>
                 </dependency>
                 <dependency>
-                    <groupId>org.apache.geronimo.specs</groupId>
-                    <artifactId>geronimo-javamail_1.4_spec</artifactId>
-                    <version>1.8.4</version>
+                    <groupId>org.apache.geronimo.javamail</groupId>
+                    <artifactId>geronimo-javamail_1.4_mail</artifactId>
+                    <version>1.4</version>
                 </dependency>
             </dependencies>
             <repositories>
