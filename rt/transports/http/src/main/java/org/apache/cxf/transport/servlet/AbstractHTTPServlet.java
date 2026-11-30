@@ -127,10 +127,6 @@ public abstract class AbstractHTTPServlet extends HttpServlet implements Filter 
         staticResourcesProtectedPathList = parseListSequence(protectedPaths != null
             ? DEFAULT_STATIC_RESOURCES_PROTECTED_PATHS + " " + protectedPaths
             : DEFAULT_STATIC_RESOURCES_PROTECTED_PATHS);
-        if (staticResourcesList != null && !staticResourcesList.isEmpty()) {
-            LOG.warning(new org.apache.cxf.common.i18n.Message("STATIC_RESOURCES_CLASSPATH_WIDE",
-                                                               BUNDLE, STATIC_RESOURCES_PARAMETER).toString());
-        }
         staticWelcomeFile = servletConfig.getInitParameter(STATIC_WELCOME_FILE_PARAMETER);
         redirectList = parseListSequence(servletConfig.getInitParameter(REDIRECTS_PARAMETER));
         redirectQueryCheck = Boolean.valueOf(servletConfig.getInitParameter(REDIRECT_QUERY_CHECK_PARAMETER));
