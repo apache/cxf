@@ -36,6 +36,7 @@ import org.apache.cxf.jaxws.JaxWsProxyFactoryBean;
 import org.apache.cxf.jaxws.JaxWsServerFactoryBean;
 import org.apache.cxf.service.Service;
 import org.apache.cxf.transport.local.LocalTransportFactory;
+import org.apache.cxf.ws.security.SecurityConstants;
 import org.apache.cxf.ws.security.trust.STSStaxTokenValidator;
 import org.apache.cxf.ws.security.wss4j.AbstractSecurityTest;
 import org.apache.cxf.ws.security.wss4j.Echo;
@@ -62,6 +63,8 @@ import static org.junit.Assert.fail;
  * In these test-cases, the client is using DOM and the service is using StaX.
  */
 public class DOMToStaxSamlTest extends AbstractSecurityTest {
+
+    private static final String SERVICE_AUDIENCE = "https://localhost/Echo";
 
     @Test
     public void testSaml1() throws Exception {
@@ -308,7 +311,31 @@ public class DOMToStaxSamlTest extends AbstractSecurityTest {
         assertWrongAudienceRejected(new STSStaxTokenValidator());
     }
 
+    @Test
+    public void testSaml2AudienceDefaultValidator() throws Exception {
+        assertEquals("test", createAudienceClient(new SamlTokenValidatorImpl(), SERVICE_AUDIENCE).echo("test"));
+    }
+
+    @Test
+    public void testSaml2AudienceSTSStaxTokenValidator() throws Exception {
+        assertEquals("test", createAudienceClient(new STSStaxTokenValidator(), SERVICE_AUDIENCE).echo("test"));
+    }
+
     private void assertWrongAudienceRejected(SamlTokenValidatorImpl validator) throws Exception {
+        Echo echo = createAudienceClient(validator, "https://other.example.com/service");
+        try {
+            echo.echo("test");
+            fail("Failure expected on an Assertion with the wrong audience");
+        } catch (jakarta.xml.ws.soap.SOAPFaultException ex) {
+            // expected
+        }
+    }
+
+    /**
+     * Create a client that sends a signed Assertion with the given audience to a service that validates it with
+     * the given validator, and that accepts the SERVICE_AUDIENCE audience
+     */
+    private Echo createAudienceClient(SamlTokenValidatorImpl validator, String audience) throws Exception {
         Service service = createService();
 
         WSSSecurityProperties inProperties = new WSSSecurityProperties();
@@ -317,19 +344,20 @@ public class DOMToStaxSamlTest extends AbstractSecurityTest {
         inProperties.setSignatureVerificationCryptoProperties(cryptoProperties);
         inProperties.addValidator(WSConstants.SAML_TOKEN, validator);
         inProperties.addValidator(WSConstants.SAML2_TOKEN, validator);
+        service.put(SecurityConstants.AUDIENCE_RESTRICTIONS, SERVICE_AUDIENCE);
         service.getInInterceptors().add(new WSS4JStaxInInterceptor(inProperties));
 
         Echo echo = createClientProxy();
         Client client = ClientProxy.getClient(echo);
 
-        // A signed Assertion issued for another service
         SAML2CallbackHandler callbackHandler = new SAML2CallbackHandler() {
             @Override
             public void handle(Callback[] callbacks) throws IOException, UnsupportedCallbackException {
                 super.handle(callbacks);
                 ConditionsBean conditions = new ConditionsBean();
+                conditions.setTokenPeriodMinutes(5);
                 AudienceRestrictionBean audienceRestriction = new AudienceRestrictionBean();
-                audienceRestriction.setAudienceURIs(Collections.singletonList("https://other.example.com/service"));
+                audienceRestriction.setAudienceURIs(Collections.singletonList(audience));
                 conditions.setAudienceRestrictions(Collections.singletonList(audienceRestriction));
                 ((SAMLCallback) callbacks[0]).setConditions(conditions);
             }
@@ -344,13 +372,7 @@ public class DOMToStaxSamlTest extends AbstractSecurityTest {
         properties.put(ConfigurationConstants.PW_CALLBACK_REF, new PasswordCallbackHandler());
         properties.put(ConfigurationConstants.SIG_PROP_FILE, "alice.properties");
         client.getOutInterceptors().add(new WSS4JOutInterceptor(properties));
-
-        try {
-            echo.echo("test");
-            fail("Failure expected on an Assertion with the wrong audience");
-        } catch (jakarta.xml.ws.soap.SOAPFaultException ex) {
-            // expected
-        }
+        return echo;
     }
 
     private Service createService() {

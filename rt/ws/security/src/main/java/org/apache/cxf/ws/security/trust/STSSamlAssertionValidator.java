@@ -65,24 +65,22 @@ public class STSSamlAssertionValidator extends SamlAssertionValidator {
     }
 
     /**
-     * The OneTimeUse ID of an assertion that is not trusted locally is not cached here, as the assertion is
-     * then validated by the STS, which may reject it. Caching the ID of an assertion that is rejected would
-     * let an attacker poison the cache against a genuine assertion with the same ID. Such an assertion is
-     * checked with checkOneTimeUseAfterSTSValidation once the STS has validated it.
+     * The OneTimeUse Condition is not checked here. STSTokenValidator checks it with checkOneTimeUseCondition
+     * once the assertion has been validated, locally or by the STS, as caching the ID of an assertion that is
+     * then rejected (e.g. one whose signature is not trusted locally and that the STS rejects) would let an
+     * attacker poison the cache against a genuine assertion with the same ID. This also does not depend on
+     * whether SamlAssertionValidator calls checkOneTimeUse before or after verifySignedAssertion.
      */
     @Override
     protected void checkOneTimeUse(SamlAssertionWrapper samlAssertion, RequestData data)
         throws WSSecurityException {
-        if (trustVerificationSucceeded) {
-            super.checkOneTimeUse(samlAssertion, data);
-        }
+        // checked by STSTokenValidator once the assertion has been validated
     }
 
     /**
-     * Check the OneTimeUse Condition of an assertion that was not trusted locally, once the STS has
-     * validated it
+     * Check the OneTimeUse Condition of an assertion once it has been validated, locally or by the STS
      */
-    public void checkOneTimeUseAfterSTSValidation(SamlAssertionWrapper samlAssertion, RequestData data)
+    public void checkOneTimeUseCondition(SamlAssertionWrapper samlAssertion, RequestData data)
         throws WSSecurityException {
         super.checkOneTimeUse(samlAssertion, data);
     }

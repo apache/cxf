@@ -72,15 +72,17 @@ public class STSTokenValidator implements Validator {
 
     public Credential validate(Credential credential, RequestData data) throws WSSecurityException {
 
+        final Credential validatedCredential;
         if (isValidatedLocally(credential, data)) {
-            return credential;
+            validatedCredential = credential;
+        } else {
+            validatedCredential = validateWithSTS(credential, (Message)data.getMsgContext());
         }
 
-        Credential validatedCredential = validateWithSTS(credential, (Message)data.getMsgContext());
-        if (!alwaysValidateToSts && credential.getSamlAssertion() != null) {
-            // The OneTimeUse ID of an assertion that was not trusted locally is only cached once the STS
-            // has validated it
-            new STSSamlAssertionValidator().checkOneTimeUseAfterSTSValidation(credential.getSamlAssertion(), data);
+        // The OneTimeUse ID of an assertion is only cached once the assertion has been validated, locally or by
+        // the STS, so that an assertion that is rejected can not take the ID of a genuine one
+        if (credential.getSamlAssertion() != null) {
+            new STSSamlAssertionValidator().checkOneTimeUseCondition(credential.getSamlAssertion(), data);
         }
         return validatedCredential;
     }
