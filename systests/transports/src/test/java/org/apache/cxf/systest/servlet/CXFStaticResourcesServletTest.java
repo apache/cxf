@@ -77,7 +77,7 @@ public class CXFStaticResourcesServletTest extends AbstractServletTest {
         try (CloseableHttpClient client = newClient()) {
             final HttpGet method = new HttpGet(uri("/services/WEB-INF/beans.xml"));
             try (CloseableHttpResponse res = client.execute(method)) {
-                assertThat(res.getStatusLine().getStatusCode(), equalTo(500));
+                assertThat(res.getStatusLine().getStatusCode(), equalTo(404));
             }
         }
     }
@@ -87,7 +87,7 @@ public class CXFStaticResourcesServletTest extends AbstractServletTest {
         try (CloseableHttpClient client = newClient()) {
             final HttpGet method = new HttpGet(uri("/services/WEB-INF/web.xml"));
             try (CloseableHttpResponse res = client.execute(method)) {
-                assertThat(res.getStatusLine().getStatusCode(), equalTo(500));
+                assertThat(res.getStatusLine().getStatusCode(), equalTo(404));
             }
         }
     }

@@ -41,7 +41,6 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -61,8 +60,9 @@ public class AbstractHTTPServletTest {
         HttpServletResponse response = mock(HttpServletResponse.class);
         ByteArrayOutputStream bos = captureOutput(response);
 
-        assertThrows(ServletException.class, () -> servlet.doGet(mockRequest("/WEB-INF/web.xml"), response));
+        servlet.doGet(mockRequest("/WEB-INF/web.xml"), response);
 
+        verify(response).sendError(HttpServletResponse.SC_NOT_FOUND);
         verify(sc, never()).getResourceAsStream(anyString());
         assertEquals("", bos.toString(StandardCharsets.UTF_8));
         assertFalse(servlet.invoked);
@@ -75,28 +75,46 @@ public class AbstractHTTPServletTest {
         HttpServletResponse response = mock(HttpServletResponse.class);
         ByteArrayOutputStream bos = captureOutput(response);
 
-        assertThrows(ServletException.class,
-            () -> servlet.doGet(mockRequest("/meta-inf/context.xml"), response));
+        servlet.doGet(mockRequest("/meta-inf/context.xml"), response);
 
+        verify(response).sendError(HttpServletResponse.SC_NOT_FOUND);
         verify(sc, never()).getResourceAsStream(anyString());
         assertEquals("", bos.toString(StandardCharsets.UTF_8));
     }
 
     @Test
-    public void testCustomProtectedPathList() throws Exception {
+    public void testCustomProtectedPathListKeepsDefaults() throws Exception {
         ServletContext sc = mockServletContext("/WEB-INF/web.xml", WEB_XML);
+        when(sc.getResourceAsStream("/private/a.xml"))
+            .thenReturn(new ByteArrayInputStream(WEB_XML.getBytes(StandardCharsets.UTF_8)));
         ServletConfig config = mockServletConfig(sc, "static-resources-list", "/.*\\.xml");
         when(config.getInitParameter("static-resources-protected-path-list")).thenReturn("/private/.*");
         TestServlet servlet = new TestServlet(sc);
         servlet.init(config);
 
-        assertThrows(ServletException.class, () -> servlet.doGet(mockRequest("/private/a.xml"),
-                                                                  mock(HttpServletResponse.class)));
+        for (String path : new String[] {"/private/a.xml", "/WEB-INF/web.xml"}) {
+            HttpServletResponse response = mock(HttpServletResponse.class);
+            ByteArrayOutputStream bos = captureOutput(response);
+            servlet.doGet(mockRequest(path), response);
+            verify(response).sendError(HttpServletResponse.SC_NOT_FOUND);
+            assertEquals(path, "", bos.toString(StandardCharsets.UTF_8));
+        }
 
+        verify(sc, never()).getResourceAsStream(anyString());
+    }
+
+    @Test
+    public void testMissingStaticResourceIsNotFound() throws Exception {
+        ServletContext sc = mock(ServletContext.class);
+        TestServlet servlet = initServlet(sc, "static-resources-list", "/.*\\.xml");
         HttpServletResponse response = mock(HttpServletResponse.class);
         ByteArrayOutputStream bos = captureOutput(response);
-        servlet.doGet(mockRequest("/WEB-INF/web.xml"), response);
-        assertEquals(WEB_XML, bos.toString(StandardCharsets.UTF_8));
+
+        servlet.doGet(mockRequest("/missing.xml"), response);
+
+        verify(response).sendError(HttpServletResponse.SC_NOT_FOUND);
+        assertEquals("", bos.toString(StandardCharsets.UTF_8));
+        assertFalse(servlet.invoked);
     }
 
     @Test
@@ -119,9 +137,9 @@ public class AbstractHTTPServletTest {
         TestServlet servlet = initServlet(sc, "redirects-list", "/.*\\.jsp");
         HttpServletResponse response = mock(HttpServletResponse.class);
 
-        assertThrows(ServletException.class,
-            () -> servlet.doGet(mockRequest("/WEB-INF/views/admin.jsp"), response));
+        servlet.doGet(mockRequest("/WEB-INF/views/admin.jsp"), response);
 
+        verify(response).sendError(HttpServletResponse.SC_NOT_FOUND);
         verify(sc, never()).getRequestDispatcher(anyString());
         assertFalse(servlet.invoked);
     }
@@ -135,8 +153,9 @@ public class AbstractHTTPServletTest {
 
         for (String path : new String[] {"//WEB-INF/views/admin.jsp", "/./WEB-INF/views/admin.jsp",
                                          "/views/../WEB-INF/views/admin.jsp", "/WEB-INF\\views\\admin.jsp"}) {
-            assertThrows(path, ServletException.class,
-                () -> servlet.doGet(mockRequest(path), mock(HttpServletResponse.class)));
+            HttpServletResponse response = mock(HttpServletResponse.class);
+            servlet.doGet(mockRequest(path), response);
+            verify(response).sendError(HttpServletResponse.SC_NOT_FOUND);
         }
 
         verify(sc, never()).getRequestDispatcher(anyString());
@@ -165,8 +184,9 @@ public class AbstractHTTPServletTest {
         for (String path : new String[] {"//WEB-INF/web.xml", "/./WEB-INF/web.xml", "/a/../WEB-INF/web.xml"}) {
             HttpServletResponse response = mock(HttpServletResponse.class);
             ByteArrayOutputStream bos = captureOutput(response);
-            assertThrows(path, ServletException.class, () -> servlet.doGet(mockRequest(path), response));
-            assertEquals("", bos.toString(StandardCharsets.UTF_8));
+            servlet.doGet(mockRequest(path), response);
+            verify(response).sendError(HttpServletResponse.SC_NOT_FOUND);
+            assertEquals(path, "", bos.toString(StandardCharsets.UTF_8));
         }
 
         verify(sc, never()).getResourceAsStream(anyString());
