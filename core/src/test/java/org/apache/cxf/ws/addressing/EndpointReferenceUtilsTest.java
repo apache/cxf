@@ -49,6 +49,7 @@ import static org.junit.Assert.assertTrue;
 public class EndpointReferenceUtilsTest {
     private static final String NAMESPACE = "urn:test:endpoint:reference:utils";
     private static final String MEMORY_SYSTEM_ID = "memory:/schema.xsd";
+    private static final String ALLOWED_SCHEMES_PROPERTY = "org.apache.cxf.resource.uriresolver.allowedSchemes";
 
     @Rule
     public TemporaryFolder tempFolder = new TemporaryFolder();
@@ -125,6 +126,62 @@ public class EndpointReferenceUtilsTest {
         }
     }
 
+    @Test
+    public void testGetSchemaDoesNotFetchArchiveImportWithDisallowedInnerScheme() throws Exception {
+        try (LocalHttpProbeServer probeServer = new LocalHttpProbeServer()) {
+            // "jar" is an allowed scheme, but "ftp" is not, so the archive must not be fetched
+            ServiceInfo serviceInfo = createServiceInfoWithImport(
+                "jar:ftp://127.0.0.1:" + probeServer.getPort() + "/imported.jar!/imported.xsd");
+
+            EndpointReferenceUtils.getSchema(serviceInfo, null);
+
+            probeServer.awaitCompletion();
+            assertFalse("Archive with a disallowed inner scheme should not be fetched",
+                        probeServer.wasConnected());
+        }
+    }
+
+    @Test
+    public void testGetSchemaFetchesImportWithConfiguredAllowedScheme() throws Exception {
+        // The fallback honours the configured allowed schemes, not a fixed rule
+        String previous = System.getProperty(ALLOWED_SCHEMES_PROPERTY);
+        System.setProperty(ALLOWED_SCHEMES_PROPERTY, "ftp");
+        try (LocalHttpProbeServer probeServer = new LocalHttpProbeServer()) {
+            ServiceInfo serviceInfo = createServiceInfoWithImport(
+                "ftp://127.0.0.1:" + probeServer.getPort() + "/imported.xsd");
+
+            EndpointReferenceUtils.getSchema(serviceInfo, null);
+
+            probeServer.awaitCompletion();
+            assertTrue("Import with a configured allowed scheme should be fetched", probeServer.wasConnected());
+        } finally {
+            if (previous == null) {
+                System.clearProperty(ALLOWED_SCHEMES_PROPERTY);
+            } else {
+                System.setProperty(ALLOWED_SCHEMES_PROPERTY, previous);
+            }
+        }
+    }
+
+    /**
+     * Only the SchemaInfo element carries the import, so it is not loaded into the XmlSchemaCollection
+     * and is resolved through the last-resort fallback of the SchemaLSResourceResolver.
+     */
+    private ServiceInfo createServiceInfoWithImport(String schemaLocation) throws Exception {
+        String schemaText =
+            "<xsd:schema xmlns:xsd='http://www.w3.org/2001/XMLSchema' "
+            + "targetNamespace='" + NAMESPACE + "' elementFormDefault='qualified'>"
+            + "<xsd:import namespace='urn:test:endpoint:reference:utils:imported' "
+            + "schemaLocation='" + schemaLocation + "'/>"
+            + "<xsd:element name='value' type='xsd:string'/>"
+            + "</xsd:schema>";
+        Document doc = StaxUtils.read(new ByteArrayInputStream(schemaText.getBytes(StandardCharsets.UTF_8)));
+
+        ServiceInfo serviceInfo = createServiceInfo(MEMORY_SYSTEM_ID);
+        serviceInfo.getSchemas().iterator().next().setElement(doc.getDocumentElement());
+        return serviceInfo;
+    }
+
     private File writeSchemaWithExternalDtd(String name, String namespace, int port) throws Exception {
         String schemaText =
             "<?xml version='1.0'?>"
@@ -167,19 +224,25 @@ public class EndpointReferenceUtilsTest {
         private LocalHttpProbeServer() throws Exception {
             this.serverSocket = new ServerSocket(0);
             this.serverSocket.setSoTimeout(750);
-            this.thread = new Thread(this::acceptOneConnection, "EndpointReferenceUtilsTest-HttpProbe");
+            this.thread = new Thread(this::acceptConnections, "EndpointReferenceUtilsTest-HttpProbe");
             this.thread.setDaemon(true);
             this.thread.start();
         }
 
-        private void acceptOneConnection() {
-            try (Socket socket = serverSocket.accept()) {
-                connected.set(true);
-                OutputStream out = socket.getOutputStream();
-                out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
-                out.flush();
-            } catch (Exception ex) {
-                // timeout/no connection is expected for this test
+        // Answer every connection until none arrives within the accept timeout, so that a second
+        // request cannot block the test
+        private void acceptConnections() {
+            while (true) {
+                try (Socket socket = serverSocket.accept()) {
+                    connected.set(true);
+                    OutputStream out = socket.getOutputStream();
+                    out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"
+                        .getBytes(StandardCharsets.US_ASCII));
+                    out.flush();
+                } catch (Exception ex) {
+                    // timeout/no connection is expected for this test
+                    return;
+                }
             }
         }
 

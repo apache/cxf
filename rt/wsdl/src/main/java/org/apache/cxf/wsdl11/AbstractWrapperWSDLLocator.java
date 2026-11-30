@@ -21,8 +21,6 @@ package org.apache.cxf.wsdl11;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.net.URI;
-import java.net.URISyntaxException;
 
 import javax.wsdl.xml.WSDLLocator;
 import javax.xml.stream.XMLStreamException;
@@ -95,14 +93,12 @@ public abstract class AbstractWrapperWSDLLocator implements WSDLLocator {
     }
 
     public InputSource getImportInputSource(String parentLocation, String importLocation) {
-        // Do a check on the scheme to see if it's anything that could be a security risk
-        try {
-            URI url = new URI(importLocation);
-            if (!(url.getScheme() == null || URIResolver.getAllowedSchemes().contains(url.getScheme()))) {
-                throw new IllegalArgumentException("The " + url.getScheme() + " URI scheme is not allowed");
-            }
-        } catch (URISyntaxException e) {
-            // Just continue here as we might still be able to load it from the filesystem
+        // Do a check on the scheme to see if it's anything that could be a security risk. This also checks
+        // the location of an archive (e.g. jar:ftp://...), and does not need the import location to parse
+        // as a URI. A relative import is resolved against its parent, which has already been checked.
+        String scheme = URIResolver.getDisallowedScheme(importLocation, null);
+        if (scheme != null) {
+            throw new IllegalArgumentException("The " + scheme + " URI scheme is not allowed");
         }
 
         InputSource src = parent.getImportInputSource(parentLocation, importLocation);
