@@ -122,9 +122,11 @@ public abstract class AbstractHTTPServlet extends HttpServlet implements Filter 
         super.init(servletConfig);
 
         staticResourcesList = parseListSequence(servletConfig.getInitParameter(STATIC_RESOURCES_PARAMETER));
+        // custom protected paths are added to the defaults, they never replace them
         String protectedPaths = servletConfig.getInitParameter(STATIC_RESOURCES_PROTECTED_PATHS_PARAMETER);
         staticResourcesProtectedPathList = parseListSequence(protectedPaths != null
-            ? protectedPaths : DEFAULT_STATIC_RESOURCES_PROTECTED_PATHS);
+            ? DEFAULT_STATIC_RESOURCES_PROTECTED_PATHS + " " + protectedPaths
+            : DEFAULT_STATIC_RESOURCES_PROTECTED_PATHS);
         staticWelcomeFile = servletConfig.getInitParameter(STATIC_WELCOME_FILE_PARAMETER);
         redirectList = parseListSequence(servletConfig.getInitParameter(REDIRECTS_PARAMETER));
         redirectQueryCheck = Boolean.valueOf(servletConfig.getInitParameter(REDIRECT_QUERY_CHECK_PARAMETER));

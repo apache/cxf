@@ -83,20 +83,23 @@ public class AbstractHTTPServletTest {
     }
 
     @Test
-    public void testCustomProtectedPathList() throws Exception {
+    public void testCustomProtectedPathListKeepsDefaults() throws Exception {
         ServletContext sc = mockServletContext("/WEB-INF/web.xml", WEB_XML);
+        when(sc.getResourceAsStream("/private/a.xml"))
+            .thenReturn(new ByteArrayInputStream(WEB_XML.getBytes(StandardCharsets.UTF_8)));
         ServletConfig config = mockServletConfig(sc, "static-resources-list", "/.*\\.xml");
         when(config.getInitParameter("static-resources-protected-path-list")).thenReturn("/private/.*");
         TestServlet servlet = new TestServlet(sc);
         servlet.init(config);
 
-        assertThrows(ServletException.class, () -> servlet.doGet(mockRequest("/private/a.xml"),
-                                                                  mock(HttpServletResponse.class)));
+        for (String path : new String[] {"/private/a.xml", "/WEB-INF/web.xml"}) {
+            HttpServletResponse response = mock(HttpServletResponse.class);
+            ByteArrayOutputStream bos = captureOutput(response);
+            assertThrows(path, ServletException.class, () -> servlet.doGet(mockRequest(path), response));
+            assertEquals(path, "", bos.toString(StandardCharsets.UTF_8));
+        }
 
-        HttpServletResponse response = mock(HttpServletResponse.class);
-        ByteArrayOutputStream bos = captureOutput(response);
-        servlet.doGet(mockRequest("/WEB-INF/web.xml"), response);
-        assertEquals(WEB_XML, bos.toString(StandardCharsets.UTF_8));
+        verify(sc, never()).getResourceAsStream(anyString());
     }
 
     @Test
