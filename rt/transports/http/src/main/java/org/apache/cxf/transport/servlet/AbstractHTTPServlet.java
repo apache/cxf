@@ -54,6 +54,7 @@ import org.apache.cxf.common.i18n.BundleUtils;
 import org.apache.cxf.common.logging.LogUtils;
 import org.apache.cxf.common.util.PropertyUtils;
 import org.apache.cxf.common.util.StringUtils;
+import org.apache.cxf.common.util.UrlUtils;
 import org.apache.cxf.helpers.FileUtils;
 import org.apache.cxf.helpers.IOUtils;
 import org.apache.cxf.resource.ResourceManager;
@@ -373,10 +374,11 @@ public abstract class AbstractHTTPServlet extends HttpServlet implements Filter 
     protected void serveStaticContent(HttpServletRequest request,
                                       HttpServletResponse response,
                                       String pathInfo) throws ServletException {
-        if (isProtectedPath(pathInfo)) {
+        String path = UrlUtils.normalizePath(pathInfo);
+        if (path == null || isProtectedPath(path)) {
             throw new ServletException("Static resource " + pathInfo + " is not available");
         }
-        try (InputStream is = getResourceAsStream(pathInfo)) {
+        try (InputStream is = getResourceAsStream(path)) {
             if (is == null) {
                 throw new ServletException("Static resource " + pathInfo + " is not available");
             }
@@ -421,7 +423,8 @@ public abstract class AbstractHTTPServlet extends HttpServlet implements Filter 
 
     protected void redirect(HttpServletRequest request, HttpServletResponse response, String pathInfo)
         throws ServletException {
-        if (isProtectedPath(pathInfo)) {
+        String path = UrlUtils.normalizePath(pathInfo);
+        if (path == null || isProtectedPath(path)) {
             throw new ServletException("No RequestDispatcher can be created for path " + pathInfo);
         }
         boolean customServletPath = dispatcherServletPath != null;
@@ -430,7 +433,7 @@ public abstract class AbstractHTTPServlet extends HttpServlet implements Filter 
         ServletContext sc = super.getServletContext();
         RequestDispatcher rd = dispatcherServletName != null
             ? sc.getNamedDispatcher(dispatcherServletName)
-            : sc.getRequestDispatcher((theServletPath + pathInfo).replace("//", "/"));
+            : sc.getRequestDispatcher((theServletPath + path).replace("//", "/"));
         if (rd == null) {
             String errorMessage = "No RequestDispatcher can be created for path " + pathInfo;
             if (dispatcherServletName != null) {

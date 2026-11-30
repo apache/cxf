@@ -68,8 +68,8 @@ public class SwaggerUiResourceLocator {
 
     /**
      * Checks whether the resource path could escape the Swagger UI root: whether it contains a ".."
-     * segment or a backslash once percent-decoded. The path is decoded until it no longer changes,
-     * as the URL handler (e.g. for file: URLs) may decode it again.
+     * segment, a backslash or a NUL once percent-decoded (see UrlUtils.normalizePath). The path is
+     * decoded until it no longer changes, as the URL handler (e.g. for file: URLs) may decode it again.
      */
     private static boolean isTraversal(String resourcePath) {
         String decoded = resourcePath;
@@ -84,15 +84,7 @@ public class SwaggerUiResourceLocator {
             // invalid percent-encoding
             return true;
         }
-        if (!stable || decoded.indexOf('\\') != -1) {
-            return true;
-        }
-        for (String segment : decoded.split("/")) {
-            if ("..".equals(segment)) {
-                return true;
-            }
-        }
-        return false;
+        return !stable || UrlUtils.normalizePath(decoded) == null;
     }
 
     /**

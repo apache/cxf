@@ -42,7 +42,9 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -122,6 +124,52 @@ public class AbstractHTTPServletTest {
 
         verify(sc, never()).getRequestDispatcher(anyString());
         assertFalse(servlet.invoked);
+    }
+
+    @Test
+    public void testRedirectToNonNormalizedWebInfIsNotForwarded() throws Exception {
+        ServletContext sc = mock(ServletContext.class);
+        RequestDispatcher rd = mock(RequestDispatcher.class);
+        when(sc.getRequestDispatcher(anyString())).thenReturn(rd);
+        TestServlet servlet = initServlet(sc, "redirects-list", "/.*\\.jsp");
+
+        for (String path : new String[] {"//WEB-INF/views/admin.jsp", "/./WEB-INF/views/admin.jsp",
+                                         "/views/../WEB-INF/views/admin.jsp", "/WEB-INF\\views\\admin.jsp"}) {
+            assertThrows(path, ServletException.class,
+                () -> servlet.doGet(mockRequest(path), mock(HttpServletResponse.class)));
+        }
+
+        verify(sc, never()).getRequestDispatcher(anyString());
+        assertFalse(servlet.invoked);
+    }
+
+    @Test
+    public void testRedirectForwardsNormalizedPath() throws Exception {
+        ServletContext sc = mock(ServletContext.class);
+        RequestDispatcher rd = mock(RequestDispatcher.class);
+        when(sc.getRequestDispatcher("/views/index.jsp")).thenReturn(rd);
+        TestServlet servlet = initServlet(sc, "redirects-list", "/.*\\.jsp");
+        HttpServletResponse response = mock(HttpServletResponse.class);
+
+        servlet.doGet(mockRequest("/views//./index.jsp"), response);
+
+        verify(rd).forward(any(HttpServletRequest.class), eq(response));
+        assertFalse(servlet.invoked);
+    }
+
+    @Test
+    public void testStaticResourceUnderNonNormalizedWebInfIsNotServed() throws Exception {
+        ServletContext sc = mockServletContext("/WEB-INF/web.xml", WEB_XML);
+        TestServlet servlet = initServlet(sc, "static-resources-list", "/.*\\.xml");
+
+        for (String path : new String[] {"//WEB-INF/web.xml", "/./WEB-INF/web.xml", "/a/../WEB-INF/web.xml"}) {
+            HttpServletResponse response = mock(HttpServletResponse.class);
+            ByteArrayOutputStream bos = captureOutput(response);
+            assertThrows(path, ServletException.class, () -> servlet.doGet(mockRequest(path), response));
+            assertEquals("", bos.toString(StandardCharsets.UTF_8));
+        }
+
+        verify(sc, never()).getResourceAsStream(anyString());
     }
 
     private static ServletContext mockServletContext(String path, String content) {

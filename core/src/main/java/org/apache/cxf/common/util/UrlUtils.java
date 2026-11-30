@@ -132,6 +132,33 @@ public final class UrlUtils {
 
 
     /**
+     * Normalizes an already decoded URL path: empty and "." segments are collapsed and a
+     * trailing '/' is kept. A path that has a ".." segment, a backslash or a NUL character
+     * could resolve outside the location it names, so null is returned for it instead.
+     * @param path decoded path, for example HttpServletRequest.getPathInfo()
+     * @return the normalized path, always starting with '/', or null
+     */
+    public static String normalizePath(String path) {
+        if (path == null || path.indexOf('\\') >= 0 || path.indexOf('\0') >= 0) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder(path.length());
+        for (String segment : path.split("/")) {
+            if (segment.isEmpty() || ".".equals(segment)) {
+                continue;
+            }
+            if ("..".equals(segment)) {
+                return null;
+            }
+            sb.append('/').append(segment);
+        }
+        if (sb.length() == 0 || path.endsWith("/")) {
+            sb.append('/');
+        }
+        return sb.toString();
+    }
+
+    /**
      * Create a map from String to String that represents the contents of the query
      * portion of a URL. For each x=y, x is the key and y is the value.
      * @param s the query part of the URI.
