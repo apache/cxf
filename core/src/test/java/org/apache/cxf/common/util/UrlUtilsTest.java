@@ -22,6 +22,7 @@ package org.apache.cxf.common.util;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -90,5 +91,19 @@ public class UrlUtilsTest {
     @Test
     public void testPathDecode() {
         assertEquals("+++", UrlUtils.pathDecode("+%2B+"));
+    }
+
+    @Test
+    public void testNormalizePath() {
+        assertEquals("/", UrlUtils.normalizePath("/"));
+        assertEquals("/", UrlUtils.normalizePath(""));
+        assertEquals("/a/b", UrlUtils.normalizePath("//a/./b"));
+        assertEquals("/a/b/", UrlUtils.normalizePath("/a//b//"));
+        assertEquals("/a/b", UrlUtils.normalizePath("a/b"));
+        assertNull(UrlUtils.normalizePath(null));
+        assertNull(UrlUtils.normalizePath("/a/../b"));
+        assertNull(UrlUtils.normalizePath(".."));
+        assertNull(UrlUtils.normalizePath("/a\\b"));
+        assertNull(UrlUtils.normalizePath("/a\0b"));
     }
 }
