@@ -260,6 +260,59 @@ public class URIResolverTest {
     }
 
     @Test
+    public void testWarLocationWithDisallowedSchemeRejected() throws Exception {
+        // war: wraps another URL, like jar:, so the scheme of the WAR's location must be checked too
+        String war = "war:ftp://localhost/x.war*/a.xsd";
+        String jarInWar = "jar:war:ftp://localhost/x.war*/WEB-INF/lib/x.jar!/a.xsd";
+
+        assertEquals("ftp", URIResolver.getDisallowedScheme(war, null));
+        assertEquals("ftp", URIResolver.getDisallowedScheme(jarInWar, null));
+        assertFalse(URIResolver.isLocalReference(war, null));
+        assertFalse(URIResolver.isLocalReference(jarInWar, null));
+
+        URLStreamHandler handler = new URLStreamHandler() {
+            @Override
+            protected URLConnection openConnection(URL u) throws IOException {
+                throw new IOException("not supported");
+            }
+        };
+        for (String url : new String[] {war, jarInWar}) {
+            try {
+                URIResolver.checkAllowedScheme(new URL(null, url, handler));
+                fail("Expected IOException for " + url);
+            } catch (IOException ex) {
+                assertTrue(ex.getMessage().contains("'ftp'"));
+            }
+        }
+    }
+
+    @Test
+    public void testWhitespaceBeforeArchiveLocationDoesNotHideItsScheme() throws Exception {
+        // java.net.URL ignores leading whitespace and control characters in the archive location
+        for (String url : new String[] {"jar: ftp://localhost/a.jar!/a.xsd", "jar:\tftp://localhost/a.jar!/a.xsd",
+                                        "jar:jar: ftp://localhost/a.jar!/b.jar!/a.xsd"}) {
+            assertEquals(url, "ftp", URIResolver.getDisallowedScheme(url, null));
+            assertFalse(url, URIResolver.isLocalReference(url, null));
+        }
+
+        try (ServerSocket serverSocket = new ServerSocket(0)) {
+            serverSocket.setSoTimeout(500);
+            String url = "jar: ftp://127.0.0.1:" + serverSocket.getLocalPort() + "/a.jar!/a.xsd";
+            try {
+                new URIResolver(url);
+                fail("Expected IOException for an archive at a disallowed ftp:// location");
+            } catch (IOException ex) {
+                assertTrue(ex.getMessage().contains("'ftp'"));
+            }
+            try (Socket socket = serverSocket.accept()) {
+                fail("The archive should not have been fetched");
+            } catch (java.net.SocketTimeoutException ex) {
+                // expected - no connection was made
+            }
+        }
+    }
+
+    @Test
     public void testBundleResourceProtocolAllowedByDefault() throws Exception {
         assertTrue(URIResolver.getAllowedSchemes().contains("bundleresource"));
         // no bundleresource handler is registered outside OSGi, so supply one to build the URL

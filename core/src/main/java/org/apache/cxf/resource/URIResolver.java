@@ -67,8 +67,8 @@ public class URIResolver implements AutoCloseable {
     private static final Logger LOG = LogUtils.getLogger(URIResolver.class);
     private static final String ALLOWED_URL_SCHEMES_PROPERTY =
         "org.apache.cxf.resource.uriresolver.allowedSchemes";
-    // "nested" (Spring Boot 3.2+ fat jars) and "war" (Tomcat with unpackWARs="false") are the locations of
-    // archives inside local archives, e.g. jar:nested:/app.jar/!BOOT-INF/lib/x.jar!/a.xsd
+    // "nested" (Spring Boot 3.2+ fat jars, e.g. jar:nested:/app.jar/!BOOT-INF/lib/x.jar!/a.xsd) refers to a
+    // local file. "war" (Tomcat with unpackWARs="false") wraps the URL of the WAR, so it is also an archive scheme
     private static final Set<String> DEFAULT_ALLOWED_URL_SCHEMES =
         Collections.unmodifiableSet(
             new HashSet<>(Arrays.asList("file", "http", "https", "jar", "zip", "wsjar", "local", "classpath", "vfs",
@@ -76,7 +76,7 @@ public class URIResolver implements AutoCloseable {
     private static final Set<String> NETWORK_URL_SCHEMES =
         Collections.unmodifiableSet(new HashSet<>(Arrays.asList("http", "https", "ftp")));
     private static final Set<String> ARCHIVE_URL_SCHEMES =
-        Collections.unmodifiableSet(new HashSet<>(Arrays.asList("jar", "wsjar", "zip")));
+        Collections.unmodifiableSet(new HashSet<>(Arrays.asList("jar", "wsjar", "zip", "war")));
     // An RFC 3986 scheme of at least two characters, so that a Windows drive letter is not taken for one
     private static final Pattern URL_SCHEME = Pattern.compile("^([a-zA-Z][a-zA-Z0-9+.-]+):");
     private static final Set<String> ADDITIONAL_LOCAL_URL_SCHEMES =
@@ -548,7 +548,9 @@ public class URIResolver implements AutoCloseable {
             if (!ARCHIVE_URL_SCHEMES.contains(scheme)) {
                 break;
             }
-            target = target.substring(scheme.length() + 1);
+            // java.net.URL ignores leading whitespace and control characters in the archive location,
+            // e.g. "jar: ftp://host/a.jar!/a.xsd", so they must not hide its scheme
+            target = target.substring(scheme.length() + 1).trim();
             scheme = getScheme(target);
         }
         return null;
