@@ -122,9 +122,11 @@ public abstract class AbstractHTTPServlet extends HttpServlet implements Filter 
         super.init(servletConfig);
 
         staticResourcesList = parseListSequence(servletConfig.getInitParameter(STATIC_RESOURCES_PARAMETER));
+        // custom protected paths are added to the defaults, they never replace them
         String protectedPaths = servletConfig.getInitParameter(STATIC_RESOURCES_PROTECTED_PATHS_PARAMETER);
         staticResourcesProtectedPathList = parseListSequence(protectedPaths != null
-            ? protectedPaths : DEFAULT_STATIC_RESOURCES_PROTECTED_PATHS);
+            ? DEFAULT_STATIC_RESOURCES_PROTECTED_PATHS + " " + protectedPaths
+            : DEFAULT_STATIC_RESOURCES_PROTECTED_PATHS);
         staticWelcomeFile = servletConfig.getInitParameter(STATIC_WELCOME_FILE_PARAMETER);
         redirectList = parseListSequence(servletConfig.getInitParameter(REDIRECTS_PARAMETER));
         redirectQueryCheck = Boolean.valueOf(servletConfig.getInitParameter(REDIRECT_QUERY_CHECK_PARAMETER));
@@ -376,11 +378,13 @@ public abstract class AbstractHTTPServlet extends HttpServlet implements Filter 
                                       String pathInfo) throws ServletException {
         String path = UrlUtils.normalizePath(pathInfo);
         if (path == null || isProtectedPath(path)) {
-            throw new ServletException("Static resource " + pathInfo + " is not available");
+            sendNotFound(response);
+            return;
         }
         try (InputStream is = getResourceAsStream(path)) {
             if (is == null) {
-                throw new ServletException("Static resource " + pathInfo + " is not available");
+                sendNotFound(response);
+                return;
             }
             int ind = pathInfo.lastIndexOf('.');
             if (ind > 0) {
@@ -406,6 +410,17 @@ public abstract class AbstractHTTPServlet extends HttpServlet implements Filter 
     }
 
     /**
+     * Answers 404 without echoing the request path, as for a resource the container does not have.
+     */
+    private static void sendNotFound(HttpServletResponse response) throws ServletException {
+        try {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+        } catch (IOException ex) {
+            throw new ServletException(ex);
+        }
+    }
+
+    /**
      * The container never serves WEB-INF or META-INF directly to a client, but a RequestDispatcher
      * and ServletContext.getResourceAsStream can reach them, so a request path matching
      * static-resources-protected-path-list is not forwarded or served as static content.
@@ -425,7 +440,8 @@ public abstract class AbstractHTTPServlet extends HttpServlet implements Filter 
         throws ServletException {
         String path = UrlUtils.normalizePath(pathInfo);
         if (path == null || isProtectedPath(path)) {
-            throw new ServletException("No RequestDispatcher can be created for path " + pathInfo);
+            sendNotFound(response);
+            return;
         }
         boolean customServletPath = dispatcherServletPath != null;
         String theServletPath = customServletPath ? dispatcherServletPath : "/";
