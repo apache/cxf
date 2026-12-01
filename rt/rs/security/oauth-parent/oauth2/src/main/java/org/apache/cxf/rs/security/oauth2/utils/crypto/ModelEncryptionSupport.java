@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +50,7 @@ public final class ModelEncryptionSupport {
     public static final String SEP = "|";
 
     private static final String ESCAPED_CHARS = "%|.,=[]{} ";
-    private static final String HEX_DIGITS = "0123456789ABCDEF";
+    private static final HexFormat HEX_FORMAT = HexFormat.of().withUpperCase();
     private static final int ACCESS_TOKEN_PARTS = 13;
     private static final int REFRESH_TOKEN_PARTS = ACCESS_TOKEN_PARTS + 1;
     private static final int CLIENT_PARTS = 14;
@@ -647,7 +648,8 @@ public final class ModelEncryptionSupport {
         for (int i = 0; i < str.length(); i++) {
             char c = str.charAt(i);
             if (ESCAPED_CHARS.indexOf(c) >= 0) {
-                sb.append('%').append(HEX_DIGITS.charAt(c >> 4)).append(HEX_DIGITS.charAt(c & 0xF));
+                // all escaped characters are ASCII, so a single byte is enough
+                sb.append('%').append(HEX_FORMAT.toHexDigits((byte)c));
             } else {
                 sb.append(c);
             }
@@ -663,12 +665,14 @@ public final class ModelEncryptionSupport {
         for (int i = 0; i < str.length(); i++) {
             char c = str.charAt(i);
             if (c == '%') {
-                int hi = i + 2 < str.length() ? HEX_DIGITS.indexOf(str.charAt(i + 1)) : -1;
-                int lo = hi >= 0 ? HEX_DIGITS.indexOf(str.charAt(i + 2)) : -1;
-                if (lo < 0) {
+                if (i + 2 >= str.length()) {
                     throw new SecurityException("Invalid escape sequence");
                 }
-                c = (char)((hi << 4) | lo);
+                try {
+                    c = (char)HexFormat.fromHexDigits(str, i + 1, i + 3);
+                } catch (NumberFormatException ex) {
+                    throw new SecurityException("Invalid escape sequence", ex);
+                }
                 i += 2;
             }
             sb.append(c);
