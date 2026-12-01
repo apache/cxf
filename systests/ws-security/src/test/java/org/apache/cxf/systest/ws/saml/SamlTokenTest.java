@@ -56,6 +56,7 @@ import org.junit.BeforeClass;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized.Parameters;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -212,6 +213,70 @@ public class SamlTokenTest extends AbstractBusClientServerTestBase {
 
         int result = saml1Port.doubleIt(25);
         assertTrue(result == 50);
+
+        ((java.io.Closeable)saml1Port).close();
+        bus.shutdown(true);
+    }
+
+    // Audience restrictions must be enforced when there is no security binding
+    @org.junit.Test
+    public void testSaml1SupportingAudienceRestriction() throws Exception {
+
+        SpringBusFactory bf = new SpringBusFactory();
+        URL busFile = SamlTokenTest.class.getResource("client.xml");
+
+        Bus bus = bf.createBus(busFile.toString());
+        BusFactory.setDefaultBus(bus);
+        BusFactory.setThreadDefaultBus(bus);
+
+        URL wsdl = SamlTokenTest.class.getResource("DoubleItSaml.wsdl");
+        Service service = Service.create(wsdl, SERVICE_QNAME);
+        QName portQName = new QName(NAMESPACE, "DoubleItSaml1SupportingPort");
+        DoubleItPortType saml1Port =
+                service.getPort(portQName, DoubleItPortType.class);
+        String portNumber = PORT2;
+        if (STAX_PORT.equals(test.getPort())) {
+            portNumber = STAX_PORT2;
+        }
+        updateAddressPort(saml1Port, portNumber);
+
+        if (test.isStreaming()) {
+            SecurityTestUtil.enableStreaming(saml1Port);
+        }
+
+        // Create a signed SAML Token with an AudienceRestrictionCondition for this endpoint
+        ConditionsBean conditions = new ConditionsBean();
+        List<AudienceRestrictionBean> audienceRestrictions = new ArrayList<>();
+        AudienceRestrictionBean audienceRestriction = new AudienceRestrictionBean();
+        audienceRestriction.setAudienceURIs(Collections.singletonList(
+            "https://localhost:" + portNumber + "/DoubleItSaml1Supporting"));
+        audienceRestrictions.add(audienceRestriction);
+        conditions.setAudienceRestrictions(audienceRestrictions);
+
+        SamlCallbackHandler samlCallbackHandler = new SamlCallbackHandler(false, true);
+        samlCallbackHandler.setConfirmationMethod(SAML1Constants.CONF_BEARER);
+        samlCallbackHandler.setConditions(conditions);
+        ((BindingProvider)saml1Port).getRequestContext().put(
+            SecurityConstants.SAML_CALLBACK_HANDLER, samlCallbackHandler
+        );
+
+        assertEquals(50, saml1Port.doubleIt(25));
+
+        // Now use an audience restriction for a different endpoint
+        audienceRestriction = new AudienceRestrictionBean();
+        audienceRestriction.setAudienceURIs(Collections.singletonList(
+            "https://localhost:" + portNumber + "/DoubleItSaml1Supportingunknown"));
+        audienceRestrictions.clear();
+        audienceRestrictions.add(audienceRestriction);
+        conditions.setAudienceRestrictions(audienceRestrictions);
+        samlCallbackHandler.setConditions(conditions);
+
+        try {
+            saml1Port.doubleIt(25);
+            fail("Failure expected on unknown AudienceRestriction");
+        } catch (javax.xml.ws.soap.SOAPFaultException ex) {
+            // expected
+        }
 
         ((java.io.Closeable)saml1Port).close();
         bus.shutdown(true);
