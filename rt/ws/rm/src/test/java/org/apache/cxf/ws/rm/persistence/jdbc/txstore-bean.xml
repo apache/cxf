@@ -26,6 +26,6 @@
     </wsrm-mgr:rmManager>
     <wsrm-mgr:jdbcStore id="testStore" userName="scott" password="tiger"
         tableExistsState="42S01"
-        url="jdbc:h2:~/wsrmdb3;MODE=Derby;"
+        url="jdbc:h2:mem:wsrmdb3;MODE=Derby;"
         driverClassName="org.h2.Driver"/>
 </beans>

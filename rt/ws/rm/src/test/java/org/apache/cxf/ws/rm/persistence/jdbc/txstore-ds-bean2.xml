@@ -26,6 +26,6 @@
     </wsrm-mgr:rmManager>
     <wsrm-mgr:jdbcStore id="testStore" dataSource="testStoreDS" tableExistsState="42S01"/>
     <bean id="testStoreDS" class="org.h2.jdbcx.JdbcDataSource">
-        <property name="url" value="jdbc:h2:~/wsrmdb2;MODE=Derby;"/>
+        <property name="url" value="jdbc:h2:mem:wsrmdb2;MODE=Derby;"/>
     </bean>
 </beans>

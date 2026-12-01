@@ -51,7 +51,7 @@ public class RMTxStoreConfigurationTest {
         assertEquals("org.h2.Driver", store.getDriverClassName());
         assertEquals("scott", store.getUserName());
         assertEquals("tiger", store.getPassword());
-        assertEquals("jdbc:h2:~/wsrmdb3;MODE=Derby;", store.getUrl());
+        assertEquals("jdbc:h2:mem:wsrmdb3;MODE=Derby;", store.getUrl());
         assertNull("schema should be unset", store.getSchemaName());
     }
 

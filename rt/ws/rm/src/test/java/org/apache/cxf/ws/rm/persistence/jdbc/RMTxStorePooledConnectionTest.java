@@ -19,30 +19,43 @@
 
 package org.apache.cxf.ws.rm.persistence.jdbc;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.sql.Connection;
 import java.sql.SQLException;
 
 import org.h2.jdbcx.JdbcDataSource;
 
 import org.junit.BeforeClass;
+import org.junit.ClassRule;
+import org.junit.rules.TemporaryFolder;
 
 /**
  *
  */
 public class RMTxStorePooledConnectionTest extends RMTxStoreTestBase {
+    @ClassRule
+    public static TemporaryFolder folder = new TemporaryFolder();
+
     @BeforeClass
     public static void setUpOnce() {
         RMTxStoreTestBase.setUpOnce();
 
-        JdbcDataSource ds = new JdbcDataSource();
-        ds.setUrl("jdbc:h2:~/rmdbpc;MODE=Derby;");
-
-        store = new RMTxStore();
-        store.setTableExistsState("42S01");
-        store.setSchemaName("rmdbpc");
-        store.setDataSource(ds);
-        store.setKeepConnection(false);
-        store.init();
+        try {
+            final File database = folder.newFile("rmdbpc");
+            JdbcDataSource ds = new JdbcDataSource();
+            ds.setUrl("jdbc:h2:" + database.getAbsolutePath() + ";MODE=Derby;");
+    
+            store = new RMTxStore();
+            store.setTableExistsState("42S01");
+            store.setSchemaName("rmdbpc");
+            store.setDataSource(ds);
+            store.setKeepConnection(false);
+            store.init();
+        } catch (final IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
     }
 
     @Override

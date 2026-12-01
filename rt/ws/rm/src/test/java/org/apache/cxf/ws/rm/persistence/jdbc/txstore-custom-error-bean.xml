@@ -28,7 +28,7 @@
         <property name="userName" value="scott"/>
         <property name="password" value="abc123"/>
         <property name="driverClassName" value="org.h2.Driver"/>
-        <property name="url" value="jdbc:h2:~/wsrmdb4;MODE=Derby;"/>
+        <property name="url" value="jdbc:h2:mem:wsrmdb4;MODE=Derby;"/>
         <property name="tableExistsState" value="I6000"/>
     </bean>
 </beans>

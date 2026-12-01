@@ -53,7 +53,7 @@ public class RMTxStoreTest extends RMTxStoreTestBase {
             }
         };
         store.setDriverClassName("org.h2.Driver");
-        store.setUrl("jdbc:h2:~/rmdbpc;MODE=Derby;");
+        store.setUrl("jdbc:h2:mem:rmdbpc;MODE=Derby;");
         store.setTableExistsState("42S01");
         store.init();
     }

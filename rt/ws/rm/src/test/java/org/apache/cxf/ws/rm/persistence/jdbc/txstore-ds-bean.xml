@@ -29,6 +29,6 @@
         <property name="tableExistsState" value="42S01"/>
     </bean>
     <bean id="testStoreDS" class="org.h2.jdbcx.JdbcDataSource">
-        <property name="url" value="jdbc:h2:~/wsrmdb1;MODE=Derby;"/>
+        <property name="url" value="jdbc:h2:mem:wsrmdb1;MODE=Derby;"/>
     </bean>
 </beans>
