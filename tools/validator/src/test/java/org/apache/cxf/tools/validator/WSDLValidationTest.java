@@ -214,7 +214,8 @@ public class WSDLValidationTest extends ToolTestBase {
                                       getLocation("/validator_wsdl/ftp_import.wsdl")};
         WSDLValidator.main(args);
 
-        assertTrue(getStdErr().indexOf("The ftp URI scheme is not allowed") != -1);
+        assertTrue(getStdErr().indexOf(
+            "Not resolving import ftp://localhost:12345 as its URL scheme is not allowed") != -1);
     }
 
     @Test
@@ -223,7 +224,8 @@ public class WSDLValidationTest extends ToolTestBase {
                                       getLocation("/validator_wsdl/ftp_import2.wsdl")};
         WSDLValidator.main(args);
 
-        assertTrue(getStdErr().indexOf("The ftp URI scheme is not allowed") != -1);
+        assertTrue(getStdErr().indexOf(
+            "Not resolving import ftp://localhost:12345 as its URL scheme is not allowed") != -1);
     }
 
     @Override

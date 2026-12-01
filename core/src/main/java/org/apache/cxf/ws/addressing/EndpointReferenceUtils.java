@@ -207,6 +207,12 @@ public final class EndpointReferenceUtils {
                 if (systemId == null) {
                     systemId = publicId;
                 }
+                if (systemId != null && !URIResolver.isAllowedReference(systemId, baseURI)) {
+                    // Return an empty input rather than null: for null, a SchemaFactory that does not
+                    // support ACCESS_EXTERNAL_SCHEMA (e.g. Apache Xerces) would fetch the schema itself
+                    LOG.warning("Not resolving Schema " + systemId + " as its URL scheme is not allowed");
+                    return createInput(systemId, new byte[0]);
+                }
                 if (systemId != null) {
                     // Run inside doPrivileged so that sm.checkPermission() calls
                     // inside the resolver chain (SecurityActions.fileExists) stop
@@ -600,8 +606,10 @@ public final class EndpointReferenceUtils {
 
 
             } catch (Exception ex) {
-                // Something not right with the schema from the wsdl.
-                LOG.log(Level.WARNING, "SAXException for newSchema()", ex);
+                // Something not right with the schema from the wsdl. Callers set this null schema on
+                // the readers and writers, so schema validation is not performed for the service.
+                LOG.log(Level.SEVERE, "Could not build the schema for service " + serviceInfo.getName()
+                    + ", so schema validation will NOT be performed for it", ex);
                 for (SchemaInfo schemaInfo : serviceInfo.getSchemas()) {
                     String s = StaxUtils.toString(schemaInfo.getElement(), 4);
                     LOG.log(Level.INFO, "Schema for: " + schemaInfo.getNamespaceURI() + "\n" + s);
