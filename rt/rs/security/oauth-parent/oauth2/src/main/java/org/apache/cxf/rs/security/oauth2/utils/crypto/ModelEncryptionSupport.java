@@ -21,8 +21,8 @@ package org.apache.cxf.rs.security.oauth2.utils.crypto;
 
 import java.security.Key;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +46,18 @@ import org.apache.cxf.rt.security.crypto.KeyProperties;
  */
 public final class ModelEncryptionSupport {
     public static final String SEP = "|";
+
+    private static final String ESCAPED_CHARS = "%|.,=[]{} ";
+    private static final HexFormat HEX_FORMAT = HexFormat.of().withUpperCase();
+    private static final int ACCESS_TOKEN_PARTS = 13;
+    private static final int REFRESH_TOKEN_PARTS = ACCESS_TOKEN_PARTS + 1;
+    private static final int CLIENT_PARTS = 14;
+    private static final int CODE_GRANT_PARTS = 10;
+
+    private static final String DEFAULT_TRANSFORMATION = "AES/GCM/NoPadding";
+    private static final int DEFAULT_IV_SIZE = 12;
+    private static final int DEFAULT_AUTH_TAG_LENGTH = 128;
+
     private ModelEncryptionSupport() {
     }
 
@@ -236,13 +248,13 @@ public final class ModelEncryptionSupport {
     public static ServerAccessToken recreateAccessToken(OAuthDataProvider provider,
                                                   String newTokenKey,
                                                   String decryptedSequence) throws SecurityException {
-        return recreateAccessToken(provider, newTokenKey, getParts(decryptedSequence));
+        return recreateAccessToken(provider, newTokenKey, getParts(decryptedSequence, ACCESS_TOKEN_PARTS));
     }
 
     public static RefreshToken recreateRefreshToken(OAuthDataProvider provider,
                                                     String newTokenKey,
                                                     String decryptedSequence) throws SecurityException {
-        String[] parts = getParts(decryptedSequence);
+        String[] parts = getParts(decryptedSequence, REFRESH_TOKEN_PARTS);
         ServerAccessToken token = recreateAccessToken(provider, newTokenKey, parts);
         return new RefreshToken(token,
                                 newTokenKey,
@@ -264,9 +276,10 @@ public final class ModelEncryptionSupport {
 
 
         @SuppressWarnings("serial")
-        final ServerAccessToken newToken = new ServerAccessToken(provider.getClient(parts[4]),
-                                                                 parts[1],
-                                                                 newTokenKey == null ? parts[0] : newTokenKey,
+        final ServerAccessToken newToken = new ServerAccessToken(provider.getClient(getStringPart(parts[4])),
+                                                                 getStringPart(parts[1]),
+                                                                 newTokenKey == null
+                                                                     ? getStringPart(parts[0]) : newTokenKey,
                                                                  Long.parseLong(parts[2]),
                                                                  Long.parseLong(parts[3])) {
         };
@@ -279,9 +292,10 @@ public final class ModelEncryptionSupport {
         // Permissions
         if (!parts[9].trim().isEmpty()) {
             List<OAuthPermission> perms = new LinkedList<>();
-            String[] allPermParts = parts[9].split("\\.");
+            String[] allPermParts = parts[9].split("\\.", -1);
             for (int i = 0; i + 4 < allPermParts.length; i = i + 5) {
-                OAuthPermission perm = new OAuthPermission(allPermParts[i], allPermParts[i + 1]);
+                OAuthPermission perm = new OAuthPermission(getStringPart(allPermParts[i]),
+                                                           getStringPart(allPermParts[i + 1]));
                 perm.setDefaultPermission(Boolean.parseBoolean(allPermParts[i + 2]));
                 perm.setHttpVerbs(parseSimpleList(allPermParts[i + 3]));
                 perm.setUris(parseSimpleList(allPermParts[i + 4]));
@@ -290,7 +304,7 @@ public final class ModelEncryptionSupport {
             newToken.setScopes(perms);
         }
         //Client verifier:
-        newToken.setClientCodeVerifier(parts[10]);
+        newToken.setClientCodeVerifier(getStringPart(parts[10]));
         //UserSubject:
         newToken.setSubject(recreateUserSubject(parts[11]));
 
@@ -301,7 +315,7 @@ public final class ModelEncryptionSupport {
 
     private static String tokenizeRefreshToken(RefreshToken token) {
         String seq = tokenizeServerToken(token);
-        return seq + SEP + token.getAccessTokens().toString();
+        return seq + SEP + tokenizeList(token.getAccessTokens());
     }
 
     private static String tokenizeServerToken(ServerAccessToken token) {
@@ -328,17 +342,23 @@ public final class ModelEncryptionSupport {
         state.append(tokenizeString(token.getGrantType()));
         // 7: audience
         state.append(SEP);
-        state.append(token.getAudiences().toString());
+        state.append(tokenizeList(token.getAudiences()));
         // 8: other parameters
         state.append(SEP);
-        // {key=value, key=value}
-        state.append(token.getParameters().toString());
+        state.append(tokenizeMap(token.getParameters()));
         // 9: permissions
         state.append(SEP);
         if (token.getScopes().isEmpty()) {
             state.append(' ');
         } else {
+            boolean first = true;
             for (OAuthPermission p : token.getScopes()) {
+                if (!first) {
+                    // same separator as between the fields of a permission:
+                    // the reader splits on '.' and consumes five parts per permission
+                    state.append('.');
+                }
+                first = false;
                 // 9.1
                 state.append(tokenizeString(p.getPermission()));
                 state.append('.');
@@ -349,10 +369,10 @@ public final class ModelEncryptionSupport {
                 state.append(p.isDefaultPermission());
                 state.append('.');
                 // 9.4
-                state.append(p.getHttpVerbs().toString());
+                state.append(tokenizeList(p.getHttpVerbs()));
                 state.append('.');
                 // 9.5
-                state.append(p.getUris().toString());
+                state.append(tokenizeList(p.getUris()));
             }
         }
         state.append(SEP);
@@ -363,16 +383,15 @@ public final class ModelEncryptionSupport {
         tokenizeUserSubject(state, token.getSubject());
         // 13: extra properties
         state.append(SEP);
-        // {key=value, key=value}
-        state.append(token.getExtraProperties().toString());
+        state.append(tokenizeMap(token.getExtraProperties()));
         return state.toString();
     }
 
 
     private static Client recreateClientInternal(String sequence) {
-        String[] parts = getParts(sequence);
-        Client c = new Client(parts[0],
-                              parts[1],
+        String[] parts = getParts(sequence, CLIENT_PARTS);
+        Client c = new Client(getStringPart(parts[0]),
+                              getStringPart(parts[1]),
                               Boolean.parseBoolean(parts[2]),
                               getStringPart(parts[3]), getStringPart(parts[4]));
         c.setApplicationDescription(getStringPart(parts[5]));
@@ -410,22 +429,22 @@ public final class ModelEncryptionSupport {
         state.append(tokenizeString(client.getApplicationLogoUri()));
         state.append(SEP);
         // 7: app certificates
-        state.append(client.getApplicationCertificates());
+        state.append(tokenizeList(client.getApplicationCertificates()));
         state.append(SEP);
         // 8: grants
-        state.append(client.getAllowedGrantTypes().toString());
+        state.append(tokenizeList(client.getAllowedGrantTypes()));
         state.append(SEP);
         // 9: redirect URIs
-        state.append(client.getRedirectUris().toString());
+        state.append(tokenizeList(client.getRedirectUris()));
         state.append(SEP);
         // 10: registered scopes
-        state.append(client.getRegisteredScopes().toString());
+        state.append(tokenizeList(client.getRegisteredScopes()));
         state.append(SEP);
         // 11: registered audiences
-        state.append(client.getRegisteredAudiences().toString());
+        state.append(tokenizeList(client.getRegisteredAudiences()));
         state.append(SEP);
         // 12: properties
-        state.append(client.getProperties().toString());
+        state.append(tokenizeMap(client.getProperties()));
         state.append(SEP);
         // 13: subject
         tokenizeUserSubject(state, client.getSubject());
@@ -434,11 +453,12 @@ public final class ModelEncryptionSupport {
     }
     private static ServerAuthorizationCodeGrant recreateCodeGrantInternal(OAuthDataProvider provider,
                                                                           String sequence) {
-        String[] parts = getParts(sequence);
-        ServerAuthorizationCodeGrant grant = new ServerAuthorizationCodeGrant(provider.getClient(parts[0]),
-                                                                              parts[1],
-                                                                              Long.parseLong(parts[2]),
-                                                                              Long.parseLong(parts[3]));
+        String[] parts = getParts(sequence, CODE_GRANT_PARTS);
+        ServerAuthorizationCodeGrant grant =
+            new ServerAuthorizationCodeGrant(provider.getClient(getStringPart(parts[0])),
+                                             getStringPart(parts[1]),
+                                             Long.parseLong(parts[2]),
+                                             Long.parseLong(parts[3]));
         grant.setRedirectUri(getStringPart(parts[4]));
         grant.setAudience(getStringPart(parts[5]));
         grant.setClientCodeChallenge(getStringPart(parts[6]));
@@ -450,7 +470,7 @@ public final class ModelEncryptionSupport {
     private static String tokenizeCodeGrant(ServerAuthorizationCodeGrant grant) {
         StringBuilder state = new StringBuilder();
         // 0: client id
-        state.append(grant.getClient().getClientId());
+        state.append(tokenizeString(grant.getClient().getClientId()));
         state.append(SEP);
         // 1: code
         state.append(tokenizeString(grant.getCode()));
@@ -471,19 +491,18 @@ public final class ModelEncryptionSupport {
         state.append(tokenizeString(grant.getClientCodeChallenge()));
         state.append(SEP);
         // 7: approved scopes
-        state.append(grant.getApprovedScopes().toString());
+        state.append(tokenizeList(grant.getApprovedScopes()));
         state.append(SEP);
         // 8: subject
         tokenizeUserSubject(state, grant.getSubject());
         // 9: extra properties
         state.append(SEP);
-        // {key=value, key=value}
-        state.append(grant.getExtraProperties().toString());
+        state.append(tokenizeMap(grant.getExtraProperties()));
         return state.toString();
     }
 
     public static String getStringPart(String str) {
-        return " ".equals(str) ? null : str;
+        return " ".equals(str) ? null : unescape(str);
     }
 
     private static String prepareSimpleString(String str) {
@@ -491,31 +510,49 @@ public final class ModelEncryptionSupport {
     }
 
     private static List<String> parseSimpleList(String listStr) {
-        String pureStringList = prepareSimpleString(listStr);
-        if (pureStringList.isEmpty()) {
-            return Collections.emptyList();
+        List<String> list = new LinkedList<>();
+        for (String value : splitSimpleList(listStr)) {
+            list.add(getStringPart(value));
         }
-        return Arrays.asList(pureStringList.split(","));
+        return list;
+    }
+
+    private static String[] splitSimpleList(String listStr) {
+        String pureStringList = prepareSimpleString(listStr);
+        return pureStringList.isEmpty() ? new String[0] : pureStringList.split(",", -1);
     }
 
     public static Map<String, String> parseSimpleMap(String mapStr) {
         Map<String, String> props = new HashMap<>();
-        List<String> entries = parseSimpleList(mapStr);
-        for (String entry : entries) {
-            String[] pair = entry.split("=");
-            props.put(pair[0], pair[1]);
+        for (String entry : splitSimpleList(mapStr)) {
+            String[] pair = entry.split("=", -1);
+            if (pair.length != 2) {
+                throw new SecurityException("Invalid map entry");
+            }
+            props.put(getStringPart(pair[0]), getStringPart(pair[1]));
         }
         return props;
     }
 
     public static String[] getParts(String sequence) {
-        return sequence.split("\\" + SEP);
+        return sequence.split("\\" + SEP, -1);
+    }
+
+    public static String[] getParts(String sequence, int expectedParts) {
+        String[] parts = getParts(sequence);
+        if (parts.length != expectedParts) {
+            throw new SecurityException("Unexpected number of sequence parts");
+        }
+        return parts;
     }
 
     private static UserSubject recreateUserSubject(String sequence) {
         UserSubject subject = null;
         if (!sequence.trim().isEmpty()) {
-            String[] subjectParts = sequence.split("\\.");
+            String[] subjectParts = sequence.split("\\.", -1);
+            if (subjectParts.length != 4) {
+                throw new SecurityException("Invalid subject");
+            }
             subject = new UserSubject(getStringPart(subjectParts[0]), getStringPart(subjectParts[1]));
             subject.setRoles(parseSimpleList(subjectParts[2]));
             subject.setProperties(parseSimpleMap(subjectParts[3]));
@@ -534,16 +571,85 @@ public final class ModelEncryptionSupport {
             state.append(tokenizeString(subject.getId()));
             state.append('.');
             // 3
-            state.append(subject.getRoles().toString());
+            state.append(tokenizeList(subject.getRoles()));
             state.append('.');
             // 4
-            state.append(subject.getProperties().toString());
+            state.append(tokenizeMap(subject.getProperties()));
         } else {
             state.append(' ');
         }
     }
 
+    /**
+     * Writes a single value. A null value is written as a single space, and the separator
+     * characters {@code % | . , = [ ] { }} and the space character are percent-encoded so
+     * that a value can never be confused with the structure around it.
+     */
     public static String tokenizeString(String str) {
-        return str != null ? str : " ";
+        if (str == null) {
+            return " ";
+        }
+        StringBuilder sb = new StringBuilder(str.length());
+        for (int i = 0; i < str.length(); i++) {
+            char c = str.charAt(i);
+            if (ESCAPED_CHARS.indexOf(c) >= 0) {
+                // all escaped characters are ASCII, so a single byte is enough
+                sb.append('%').append(HEX_FORMAT.toHexDigits((byte)c));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String unescape(String str) {
+        if (str.indexOf('%') < 0) {
+            return str;
+        }
+        StringBuilder sb = new StringBuilder(str.length());
+        for (int i = 0; i < str.length(); i++) {
+            char c = str.charAt(i);
+            if (c == '%') {
+                if (i + 2 >= str.length()) {
+                    throw new SecurityException("Invalid escape sequence");
+                }
+                try {
+                    c = (char)HexFormat.fromHexDigits(str, i + 1, i + 3);
+                } catch (NumberFormatException ex) {
+                    throw new SecurityException("Invalid escape sequence", ex);
+                }
+                i += 2;
+            }
+            sb.append(c);
+        }
+        return sb.toString();
+    }
+
+    private static String tokenizeList(List<String> list) {
+        StringBuilder sb = new StringBuilder("[");
+        boolean first = true;
+        for (String value : list) {
+            if (!first) {
+                sb.append(',');
+            }
+            first = false;
+            sb.append(tokenizeString(value));
+        }
+        return sb.append(']').toString();
+    }
+
+    /**
+     * Writes a map as {@code {key=value,key=value}}, with each key and value written by
+     * {@link #tokenizeString(String)}.
+     */
+    public static String tokenizeMap(Map<String, String> map) {
+        StringBuilder sb = new StringBuilder("{");
+        for (Map.Entry<String, String> entry : map.entrySet()) {
+            if (sb.length() > 1) {
+                sb.append(',');
+            }
+            sb.append(tokenizeString(entry.getKey())).append('=').append(tokenizeString(entry.getValue()));
+        }
+        return sb.append('}').toString();
     }
 }
