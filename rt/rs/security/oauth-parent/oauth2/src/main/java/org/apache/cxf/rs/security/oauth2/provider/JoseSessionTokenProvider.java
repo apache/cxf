@@ -143,43 +143,42 @@ public class JoseSessionTokenProvider implements SessionAuthenticityTokenProvide
         return stateString;
     }
 
-    private OAuthRedirectionState convertStateStringToState(String stateString) {
-        String[] parts = ModelEncryptionSupport.getParts(stateString);
+    protected OAuthRedirectionState convertStateStringToState(String stateString) {
+        String[] parts = ModelEncryptionSupport.getParts(stateString, 10);
         OAuthRedirectionState state = new OAuthRedirectionState();
         if (!StringUtils.isEmpty(parts[0])) {
-            state.setClientId(parts[0]);
+            state.setClientId(ModelEncryptionSupport.getStringPart(parts[0]));
         }
         if (!StringUtils.isEmpty(parts[1])) {
-            state.setAudience(parts[1]);
+            state.setAudience(ModelEncryptionSupport.getStringPart(parts[1]));
         }
         if (!StringUtils.isEmpty(parts[2])) {
-            state.setClientCodeChallenge(parts[2]);
+            state.setClientCodeChallenge(ModelEncryptionSupport.getStringPart(parts[2]));
         }
         if (!StringUtils.isEmpty(parts[3])) {
-            state.setState(parts[3]);
+            state.setState(ModelEncryptionSupport.getStringPart(parts[3]));
         }
         if (!StringUtils.isEmpty(parts[4])) {
-            state.setProposedScope(parts[4]);
+            state.setProposedScope(ModelEncryptionSupport.getStringPart(parts[4]));
         }
         if (!StringUtils.isEmpty(parts[5])) {
-            state.setRedirectUri(parts[5]);
+            state.setRedirectUri(ModelEncryptionSupport.getStringPart(parts[5]));
         }
         if (!StringUtils.isEmpty(parts[6])) {
-            state.setNonce(parts[6]);
+            state.setNonce(ModelEncryptionSupport.getStringPart(parts[6]));
         }
         if (!StringUtils.isEmpty(parts[7])) {
-            state.setResponseType(parts[7]);
+            state.setResponseType(ModelEncryptionSupport.getStringPart(parts[7]));
         }
         if (!StringUtils.isEmpty(parts[8])) {
             state.setExtraProperties(ModelEncryptionSupport.parseSimpleMap(parts[8]));
         }
         if (!StringUtils.isEmpty(parts[9])) {
-            state.setClientCodeChallengeMethod(parts[9]);
+            state.setClientCodeChallengeMethod(ModelEncryptionSupport.getStringPart(parts[9]));
         }
         return state;
     }
     protected String convertStateToString(OAuthRedirectionState secData) {
-        //TODO: make it simpler, convert it to JwtClaims -> JSON
         StringBuilder state = new StringBuilder();
         // 0: client id
         state.append(ModelEncryptionSupport.tokenizeString(secData.getClientId()));
@@ -206,7 +205,7 @@ public class JoseSessionTokenProvider implements SessionAuthenticityTokenProvide
         state.append(ModelEncryptionSupport.tokenizeString(secData.getResponseType()));
         state.append(ModelEncryptionSupport.SEP);
         // 8: extra props
-        state.append(secData.getExtraProperties().toString());
+        state.append(ModelEncryptionSupport.tokenizeMap(secData.getExtraProperties()));
         state.append(ModelEncryptionSupport.SEP);
         // 9: client code challenge method
         state.append(ModelEncryptionSupport.tokenizeString(secData.getClientCodeChallengeMethod()));

@@ -25,6 +25,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -160,6 +161,114 @@ public class CryptoUtilsTest {
         ServerAccessToken decryptedWithEncodedKey = ModelEncryptionSupport.decryptAccessToken(
             p, encrypted, encodedSecretKey, legacyProps);
         compareAccessTokens(token, decryptedWithEncodedKey);
+    }
+
+    @Test
+    public void testSubjectWithSeparatorCharactersRoundTrip() throws Exception {
+        String[] logins = {"admin.x", "u@example.com", "bob. .[admin]", "a|b", "100%", "c=d,e{f}", " ", ""};
+        for (String login : logins) {
+            AccessTokenRegistration atr = prepareTokenRegistration();
+            UserSubject subject = new UserSubject(login, "id.1|2");
+            subject.setRoles(Arrays.asList("role,1", "role.2"));
+            subject.setProperties(Collections.singletonMap("k=1", "v,2"));
+            atr.setSubject(subject);
+
+            ServerAccessToken token = p.createAccessToken(atr);
+            ServerAccessToken token2 = p.getAccessToken(token.getTokenKey());
+
+            assertEquals(login, token2.getSubject().getLogin());
+            assertEquals("id.1|2", token2.getSubject().getId());
+            assertEquals(Arrays.asList("role,1", "role.2"), token2.getSubject().getRoles());
+            assertEquals(Collections.singletonMap("k=1", "v,2"), token2.getSubject().getProperties());
+        }
+    }
+
+    @Test
+    public void testCodeGrantChallengeCannotReplaceSubject() throws Exception {
+        Client c = p.getClient("1");
+        ServerAuthorizationCodeGrant grant = new ServerAuthorizationCodeGrant(c, "code", 60, 100);
+        grant.setSubject(new UserSubject("alice", "aliceId"));
+        grant.setClientCodeChallenge("x|[]|admin. .[admin].{}|{}");
+        grant.setRedirectUri("https://client/cb?a=1&b=%20,|");
+        grant.setApprovedScopes(Arrays.asList("read", "a,b"));
+
+        String encrypted = ModelEncryptionSupport.encryptCodeGrant(grant, p.key);
+        ServerAuthorizationCodeGrant grant2 = ModelEncryptionSupport.decryptCodeGrant(p, encrypted, p.key);
+
+        assertEquals("alice", grant2.getSubject().getLogin());
+        assertEquals("aliceId", grant2.getSubject().getId());
+        assertTrue(grant2.getSubject().getRoles().isEmpty());
+        assertEquals("x|[]|admin. .[admin].{}|{}", grant2.getClientCodeChallenge());
+        assertEquals("https://client/cb?a=1&b=%20,|", grant2.getRedirectUri());
+        assertEquals(Arrays.asList("read", "a,b"), grant2.getApprovedScopes());
+        assertTrue(grant2.getExtraProperties().isEmpty());
+    }
+
+    @Test
+    public void testClientWithSeparatorCharactersRoundTrip() throws Exception {
+        Client c = new Client("client.1", "secret|x", true, "My App, v1", "https://app/?q=%41");
+        c.setRedirectUris(Arrays.asList("https://app/cb?a=1,2", "https://app/cb2"));
+        c.setRegisteredScopes(Arrays.asList("read", "write"));
+        c.setProperties(Collections.singletonMap("key", "a=b"));
+        c.setSubject(new UserSubject("owner.name", "ownerId"));
+
+        Client c2 = ModelEncryptionSupport.decryptClient(ModelEncryptionSupport.encryptClient(c, p.key), p.key);
+
+        assertEquals("client.1", c2.getClientId());
+        assertEquals("secret|x", c2.getClientSecret());
+        assertEquals("My App, v1", c2.getApplicationName());
+        assertEquals("https://app/?q=%41", c2.getApplicationWebUri());
+        assertEquals(Arrays.asList("https://app/cb?a=1,2", "https://app/cb2"), c2.getRedirectUris());
+        assertEquals(Arrays.asList("read", "write"), c2.getRegisteredScopes());
+        assertEquals(Collections.singletonMap("key", "a=b"), c2.getProperties());
+        assertEquals("owner.name", c2.getSubject().getLogin());
+    }
+
+    @Test
+    public void testMultiplePermissionsRoundTrip() throws Exception {
+        AccessTokenRegistration atr = prepareTokenRegistration();
+        BearerAccessToken token = p.createAccessTokenInternal(atr);
+        OAuthPermission read = new OAuthPermission("read", "read. permission");
+        read.setHttpVerbs(Collections.singletonList("GET"));
+        OAuthPermission write = new OAuthPermission("write", "write permission");
+        write.setDefaultPermission(true);
+        write.setUris(Arrays.asList("/a", "/b,c"));
+        token.setScopes(Arrays.asList(read, write));
+
+        String encrypted = ModelEncryptionSupport.encryptAccessToken(token, p.key);
+        List<OAuthPermission> perms = ModelEncryptionSupport.decryptAccessToken(p, encrypted, p.key).getScopes();
+
+        assertEquals(2, perms.size());
+        assertEquals("read", perms.get(0).getPermission());
+        assertEquals("read. permission", perms.get(0).getDescription());
+        assertEquals(Collections.singletonList("GET"), perms.get(0).getHttpVerbs());
+        assertEquals("write", perms.get(1).getPermission());
+        assertTrue(perms.get(1).isDefaultPermission());
+        assertEquals(Arrays.asList("/a", "/b,c"), perms.get(1).getUris());
+    }
+
+    @Test
+    public void testTokenizeString() {
+        assertEquals("admin%2Ex", ModelEncryptionSupport.tokenizeString("admin.x"));
+        assertEquals("%25%7C%2E%2C%3D%5B%5D%7B%7D%20", ModelEncryptionSupport.tokenizeString("%|.,=[]{} "));
+        assertEquals(" ", ModelEncryptionSupport.tokenizeString(null));
+        assertNull(ModelEncryptionSupport.getStringPart(" "));
+        assertEquals("%|.,=[]{} ", ModelEncryptionSupport.getStringPart("%25%7C%2E%2C%3D%5B%5D%7B%7D%20"));
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testInvalidEscapeSequenceIsRejected() {
+        ModelEncryptionSupport.getStringPart("admin%2");
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testUnexpectedPartCountIsRejected() {
+        ModelEncryptionSupport.recreateCodeGrant(p, "1|code|60|100| | | |[]|alice.aliceId.[].{}|{}|extra");
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testInvalidSubjectIsRejected() {
+        ModelEncryptionSupport.recreateCodeGrant(p, "1|code|60|100| | | |[]|admin.x.aliceId.[].{}|{}");
     }
 
     @Test
