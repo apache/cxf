@@ -20,7 +20,6 @@
 package org.apache.cxf.rs.security.oauth2.utils.crypto;
 
 import java.security.Key;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedList;
@@ -53,10 +52,6 @@ public final class ModelEncryptionSupport {
     private static final int REFRESH_TOKEN_PARTS = ACCESS_TOKEN_PARTS + 1;
     private static final int CLIENT_PARTS = 14;
     private static final int CODE_GRANT_PARTS = 10;
-
-    private static final String DEFAULT_TRANSFORMATION = "AES/GCM/NoPadding";
-    private static final int DEFAULT_IV_SIZE = 12;
-    private static final int DEFAULT_AUTH_TAG_LENGTH = 128;
 
     private ModelEncryptionSupport() {
     }
