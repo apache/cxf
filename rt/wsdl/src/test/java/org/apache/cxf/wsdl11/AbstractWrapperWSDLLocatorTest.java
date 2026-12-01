@@ -38,18 +38,18 @@ public class AbstractWrapperWSDLLocatorTest {
 
     @Test
     public void testImportWithDisallowedSchemeRejected() {
-        assertRejected("ftp://localhost/a.xsd", "ftp");
+        assertRejected("ftp://localhost/a.xsd");
     }
 
     @Test
     public void testImportOfArchiveWithDisallowedLocationRejected() {
-        assertRejected("jar:ftp://localhost/a.jar!/a.xsd", "ftp");
+        assertRejected("jar:ftp://localhost/a.jar!/a.xsd");
     }
 
     @Test
     public void testImportWithDisallowedSchemeThatIsNotAValidUriRejected() {
         // Previously a location that did not parse as a URI skipped the check
-        assertRejected("ftp://localhost/a b.xsd", "ftp");
+        assertRejected("ftp://localhost/a b.xsd");
     }
 
     @Test
@@ -63,14 +63,15 @@ public class AbstractWrapperWSDLLocatorTest {
         assertEquals(4, parent.imports.size());
     }
 
-    private static void assertRejected(String importLocation, String scheme) {
+    private static void assertRejected(String importLocation) {
         RecordingLocator parent = new RecordingLocator();
         TestLocator locator = new TestLocator(parent);
         try {
             locator.getImportInputSource("http://localhost/a.wsdl", importLocation);
             fail("Expected the import of " + importLocation + " to be rejected");
         } catch (IllegalArgumentException ex) {
-            assertTrue(ex.getMessage(), ex.getMessage().contains("The " + scheme + " URI scheme is not allowed"));
+            assertEquals("Not resolving import " + importLocation + " as its URL scheme is not allowed",
+                         ex.getMessage());
         }
         assertTrue("Rejected import should not reach the parent locator", parent.imports.isEmpty());
     }

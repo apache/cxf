@@ -96,9 +96,9 @@ public abstract class AbstractWrapperWSDLLocator implements WSDLLocator {
         // Do a check on the scheme to see if it's anything that could be a security risk. This also checks
         // the location of an archive (e.g. jar:ftp://...), and does not need the import location to parse
         // as a URI. A relative import is resolved against its parent, which has already been checked.
-        String scheme = URIResolver.getDisallowedScheme(importLocation, null);
-        if (scheme != null) {
-            throw new IllegalArgumentException("The " + scheme + " URI scheme is not allowed");
+        if (importLocation != null && !URIResolver.isAllowedReference(importLocation, null)) {
+            throw new IllegalArgumentException("Not resolving import " + importLocation
+                                               + " as its URL scheme is not allowed");
         }
 
         InputSource src = parent.getImportInputSource(parentLocation, importLocation);

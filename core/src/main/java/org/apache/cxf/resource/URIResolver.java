@@ -528,7 +528,7 @@ public class URIResolver implements AutoCloseable {
      * whatever the base URI is (RFC 3986, section 5.2). A nested archive is written in the reference itself,
      * e.g. jar:http://host/a.jar!/a.xsd, and then both "jar" and "http" are checked.
      */
-    public static String getDisallowedScheme(String href, String base) {
+    static String getDisallowedScheme(String href, String base) {
         if (href == null) {
             return null;
         }
