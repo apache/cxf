@@ -408,6 +408,8 @@ public final class ModelEncryptionSupport {
             boolean first = true;
             for (OAuthPermission p : token.getScopes()) {
                 if (!first) {
+                    // same separator as between the fields of a permission:
+                    // the reader splits on '.' and consumes five parts per permission
                     state.append('.');
                 }
                 first = false;
