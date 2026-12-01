@@ -35,11 +35,13 @@ import org.w3c.dom.Element;
 
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.common.classloader.ClassLoaderUtils;
+import org.apache.cxf.common.util.PropertyUtils;
 import org.apache.cxf.common.util.StringUtils;
 import org.apache.cxf.headers.Header;
 import org.apache.cxf.helpers.CastUtils;
 import org.apache.cxf.helpers.DOMUtils;
 import org.apache.cxf.interceptor.security.DefaultSecurityContext;
+import org.apache.cxf.rt.security.saml.utils.SAMLUtils;
 import org.apache.cxf.rt.security.utils.SecurityUtils;
 import org.apache.cxf.security.SecurityContext;
 import org.apache.cxf.security.transport.TLSSessionInfo;
@@ -48,6 +50,7 @@ import org.apache.cxf.ws.policy.AssertionInfoMap;
 import org.apache.cxf.ws.security.SecurityConstants;
 import org.apache.cxf.ws.security.policy.PolicyUtils;
 import org.apache.wss4j.common.WSS4JConstants;
+import org.apache.wss4j.common.cache.ReplayCache;
 import org.apache.wss4j.common.crypto.Crypto;
 import org.apache.wss4j.common.crypto.CryptoFactory;
 import org.apache.wss4j.common.crypto.PasswordEncryptor;
@@ -185,6 +188,22 @@ public class SamlTokenInterceptor extends AbstractTokenInterceptor {
 
         data.setSigVerCrypto(getCrypto(SecurityConstants.SIGNATURE_CRYPTO,
                                      SecurityConstants.SIGNATURE_PROPERTIES, message));
+
+        // Add Audience Restrictions for SAML
+        data.setAudienceRestrictions(SAMLUtils.getAudienceRestrictions(message, true));
+
+        // Configure replay caching for SAML OneTimeUse Assertions
+        ReplayCache samlCache =
+            WSS4JUtils.getReplayCache(
+                message, SecurityConstants.ENABLE_SAML_ONE_TIME_USE_CACHE,
+                SecurityConstants.SAML_ONE_TIME_USE_CACHE_INSTANCE
+            );
+        data.setSamlOneTimeUseReplayCache(samlCache);
+
+        boolean enableRevocation =
+            PropertyUtils.isTrue(SecurityUtils.getSecurityPropertyValue(SecurityConstants.ENABLE_REVOCATION,
+                                                                        message));
+        data.setEnableRevocation(enableRevocation);
 
         WSDocInfo wsDocInfo = new WSDocInfo(tokenElement.getOwnerDocument());
         data.setWsDocInfo(wsDocInfo);
