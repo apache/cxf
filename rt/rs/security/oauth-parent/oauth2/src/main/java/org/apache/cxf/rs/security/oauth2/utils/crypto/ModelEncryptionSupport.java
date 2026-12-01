@@ -51,6 +51,7 @@ public final class ModelEncryptionSupport {
     private static final String ESCAPED_CHARS = "%|.,=[]{} ";
     private static final String HEX_DIGITS = "0123456789ABCDEF";
     private static final int ACCESS_TOKEN_PARTS = 13;
+    private static final int REFRESH_TOKEN_PARTS = ACCESS_TOKEN_PARTS + 1;
     private static final int CLIENT_PARTS = 14;
     private static final int CODE_GRANT_PARTS = 10;
 
@@ -307,7 +308,7 @@ public final class ModelEncryptionSupport {
     public static RefreshToken recreateRefreshToken(OAuthDataProvider provider,
                                                     String newTokenKey,
                                                     String decryptedSequence) throws SecurityException {
-        String[] parts = getParts(decryptedSequence, ACCESS_TOKEN_PARTS + 1);
+        String[] parts = getParts(decryptedSequence, REFRESH_TOKEN_PARTS);
         ServerAccessToken token = recreateAccessToken(provider, newTokenKey, parts);
         return new RefreshToken(token,
                                 newTokenKey,
