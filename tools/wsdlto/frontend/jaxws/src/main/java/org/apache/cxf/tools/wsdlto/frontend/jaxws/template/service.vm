@@ -53,11 +53,11 @@ $service.classJavaDoc
  * Generated source version: $version
  *
  */
-@WebServiceClient(name = "${service.ServiceName}",
+@WebServiceClient(name = "$esc.literal($service.ServiceName)",
 #if ($wsdlLocation != "")
-                  wsdlLocation = "$wsdlLocation",
+                  wsdlLocation = "$esc.literal($wsdlLocation)",
 #end
-                  targetNamespace = "$service.Namespace")
+                  targetNamespace = "$esc.literal($service.Namespace)")
 #foreach ($annotation in $service.Annotations)
 $annotation
 #end
@@ -74,12 +74,12 @@ public class ${service.Name} extends ${serviceSuperclass} {
 #if ($markGenerated == "true")
     @Generated(value = "org.apache.cxf.tools.wsdlto.WSDLToJava"#if ($suppressGeneratedDate != "true"), date = "$currentdate"#end)
 #end
-    public static final QName SERVICE = new QName("$service.Namespace", "$service.ServiceName");
+    public static final QName SERVICE = new QName("$esc.literal($service.Namespace)", "$esc.literal($service.ServiceName)");
 #foreach ($port in ${service.Ports})
 #if ($markGenerated == "true")
     @Generated(value = "org.apache.cxf.tools.wsdlto.WSDLToJava"#if ($suppressGeneratedDate != "true"), date = "$currentdate"#end)
 #end
-    public static final QName $port.Name = new QName("$service.Namespace", "$port.PortName");
+    public static final QName $port.Name = new QName("$esc.literal($service.Namespace)", "$esc.literal($port.PortName)");
 #end
     static {
 #if ($wsdlLocation == "")
@@ -87,10 +87,10 @@ public class ${service.Name} extends ${serviceSuperclass} {
 #elseif ($wsdlLocation == "null")
         WSDL_LOCATION = null;
 #elseif ($wsdlLocation.startsWith("classpath:"))
-        URL url = ${service.Name}.class.getClassLoader().getResource("$wsdlLocation.substring(10)");
+        URL url = ${service.Name}.class.getClassLoader().getResource("$esc.literal($wsdlLocation.substring(10))");
 #if ($wsdlLocation.startsWith("classpath:/"))
         if (url == null) {
-            url = ${service.Name}.class.getClassLoader().getResource("$wsdlLocation.substring(11)");
+            url = ${service.Name}.class.getClassLoader().getResource("$esc.literal($wsdlLocation.substring(11))");
         }
 #end
         if (url == null) {
@@ -100,13 +100,13 @@ public class ${service.Name} extends ${serviceSuperclass} {
             java.util.logging.Logger.getLogger(${service.Name}.class.getName())
 #end
                 .log(java.util.logging.Level.INFO,
-                     "Can not initialize the default wsdl from {0}", "$wsdlLocation");
+                     "Can not initialize the default wsdl from {0}", "$esc.literal($wsdlLocation)");
         }
         WSDL_LOCATION = url;
 #elseif ($useGetResource)
-        URL url = ${service.Name}.class.getResource("$wsdlLocation");
+        URL url = ${service.Name}.class.getResource("$esc.literal($wsdlLocation)");
         if (url == null) {
-            url = ${service.Name}.class.getClassLoader().getResource("$wsdlLocation");
+            url = ${service.Name}.class.getClassLoader().getResource("$esc.literal($wsdlLocation)");
         }
         if (url == null) {
 #if ($serviceTarget == "cxf")
@@ -115,13 +115,13 @@ public class ${service.Name} extends ${serviceSuperclass} {
             java.util.logging.Logger.getLogger(${service.Name}.class.getName())
 #end
                 .log(java.util.logging.Level.INFO,
-                     "Can not initialize the default wsdl from {0}", "$wsdlLocation");
+                     "Can not initialize the default wsdl from {0}", "$esc.literal($wsdlLocation)");
         }
         WSDL_LOCATION = url;
 #else
         URL url = null;
         try {
-            url = URI.create("$wsdlLocation").toURL();
+            url = URI.create("$esc.literal($wsdlLocation)").toURL();
         } catch (MalformedURLException e) {
 #if ($serviceTarget == "cxf")
             LogUtils.getL7dLogger(${service.Name}.class)
@@ -129,7 +129,7 @@ public class ${service.Name} extends ${serviceSuperclass} {
             java.util.logging.Logger.getLogger(${service.Name}.class.getName())
 #end
                 .log(java.util.logging.Level.INFO,
-                     "Can not initialize the default wsdl from {0}", "$wsdlLocation");
+                     "Can not initialize the default wsdl from {0}", "$esc.literal($wsdlLocation)");
         }
         WSDL_LOCATION = url;
 #end
@@ -234,7 +234,7 @@ $port.javaDoc
      * @return
      *     returns ${port.InterfaceClass}
      */
-    @WebEndpoint(name = "${port.PortName}")
+    @WebEndpoint(name = "$esc.literal($port.PortName)")
 #if ($markGenerated == "true")
     @Generated(value = "org.apache.cxf.tools.wsdlto.WSDLToJava"#if ($suppressGeneratedDate != "true"), date = "$currentdate"#end)
 #end
@@ -252,7 +252,7 @@ $port.javaDoc
      * @return
      *     returns ${port.InterfaceClass}
      */
-    @WebEndpoint(name = "${port.PortName}")
+    @WebEndpoint(name = "$esc.literal($port.PortName)")
 #if ($markGenerated == "true")
     @Generated(value = "org.apache.cxf.tools.wsdlto.WSDLToJava"#if ($suppressGeneratedDate != "true"), date = "$currentdate"#end)
 #end

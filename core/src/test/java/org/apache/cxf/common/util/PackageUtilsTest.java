@@ -145,6 +145,11 @@ public class PackageUtilsTest {
                 PackageUtils.getPackageNameByNameSpaceURI("http://www.Case.cxf.apache.org"));
         assertEquals("org.apache.cxf._case",
                 PackageUtils.getPackageNameByNameSpaceURI("https://www.Case.cxf.apache.org"));
+        assertEquals("org.apache.cxf._1_0",
+                PackageUtils.getPackageNameByNameSpaceURI("http://cxf.apache.org/1.0"));
+        // a leading character that is not valid anywhere in an identifier must not survive
+        assertEquals("org.apache.cxf.__a.__b.__",
+                PackageUtils.getPackageNameByNameSpaceURI("http://cxf.apache.org/\"a/;b/{"));
     }
 
     @Test
