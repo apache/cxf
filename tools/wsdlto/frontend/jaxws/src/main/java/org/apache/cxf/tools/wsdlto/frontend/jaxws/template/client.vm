@@ -54,7 +54,7 @@ public final class ${clientClassName} {
 #if ($markGenerated == "true")
     @Generated(value = "org.apache.cxf.tools.wsdlto.WSDLToJava"#if ($suppressGeneratedDate != "true"), date = "$currentdate"#end)
 #end
-    private static final QName SERVICE_NAME = new QName("$service.Namespace", "$service.ServiceName");
+    private static final QName SERVICE_NAME = new QName("$esc.literal($service.Namespace)", "$esc.literal($service.ServiceName)");
 
 #if ($markGenerated == "true")
     @Generated(value = "org.apache.cxf.tools.wsdlto.WSDLToJava"#if ($suppressGeneratedDate != "true"), date = "$currentdate"#end)

@@ -107,4 +107,13 @@ public class JAnnotationTest {
         annotation.addElement(new JAnnotationElement("mode", Mode.OUT));
         assertEquals("@WebParam(header = false, mode = WebParam.Mode.OUT)", annotation.toString());
     }
+
+    @Test
+    public void testStringValueCannotBreakOutOfLiteral() {
+        JAnnotation annotation = new JAnnotation(WebService.class);
+        annotation.addElement(new JAnnotationElement("targetNamespace", "http://x/\") int PWNED = 1; //"));
+        annotation.addElement(new JAnnotationElement("name", "a\\u0022b"));
+        assertEquals("@WebService(targetNamespace = \"http://x/\\\") int PWNED = 1; //\", "
+                     + "name = \"a\\\\u0022b\")", annotation.toString());
+    }
 }

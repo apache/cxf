@@ -28,6 +28,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import javax.xml.namespace.QName;
 
@@ -485,6 +487,41 @@ public class CodeGenBugTest extends AbstractCodeGenTest {
         processor.execute();
         Class<?> clz = classLoader.loadClass("org.apache.cxf.no_port_or_service.types.TheComplexType");
         assertNotNull(clz);
+    }
+
+    @Test
+    public void testWsdlValuesCannotBreakOutOfGeneratedSource() throws Exception {
+        // the targetNamespace, service and port names, soapAction, wsaw:Action and
+        // soap:address values in this WSDL all try to close a Java string literal
+        env.put(ToolConstants.CFG_ALL, ToolConstants.CFG_ALL);
+        // -validate would reject the service and port names, but it is off by default
+        env.remove(ToolConstants.CFG_VALIDATE_WSDL);
+        env.put(ToolConstants.CFG_WSDLURL, getLocation("/wsdl2java_wsdl/codegen_injection/hello_world.wsdl"));
+        processor.setContext(env);
+        // fails with "Failed to compile generated code" if any value escapes its literal
+        processor.execute();
+
+        StringBuilder sources = new StringBuilder();
+        try (Stream<Path> files = Files.walk(output.toPath())) {
+            for (Path p : (Iterable<Path>)files.filter(f -> f.toString().endsWith(".java"))::iterator) {
+                sources.append(new String(Files.readAllBytes(p), StandardCharsets.UTF_8));
+            }
+        }
+        String all = sources.toString();
+        String payload = "\\\"; int PWNED = 1; String z = \\\"";
+        assertTrue(all.contains("String address = \"http://localhost:9000/x" + payload + "\";"));
+        assertTrue(all.contains(
+            "String address = \"http://localhost:9100/\\\\u0022; int PWNED = 1; String z = \\\\u0022\";"));
+        assertTrue(all.contains("String address = \"http://localhost:9101/a\\\\\\nb\";"));
+        assertTrue(all.contains("new QName(\"http://cxf.apache.org/w2j/hello_world_soap_http/" + payload
+            + "\", \"SOAPService" + payload + "\")"));
+        assertTrue(all.contains("@WebEndpoint(name = \"SoapPort" + payload + "\")"));
+        assertTrue(all.contains("@WebService(targetNamespace = \"http://cxf.apache.org/w2j/hello_world_soap_http/"
+            + payload + "\", name = \"Greeter\")"));
+        assertTrue(all.contains("@WebMethod(action = \"urn:\\\\u0022) int PWNED(); @Deprecated(\\\\u0022\")"));
+        assertTrue(all.contains("@Action(input = \"urn:" + payload + "\")"));
+        // no quote from the WSDL is left unescaped anywhere
+        assertFalse(Pattern.compile("[^\\\\]\"; int PWNED").matcher(all).find());
     }
 
     // CXF-492

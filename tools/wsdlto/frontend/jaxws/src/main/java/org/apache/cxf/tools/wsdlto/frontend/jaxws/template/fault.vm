@@ -39,7 +39,7 @@ $expClass.classJavaDoc
  */
 
 #foreach ($field in $expClass.Fields)
-@WebFault(name = "$field.Name", targetNamespace = "$field.TargetNamespace")
+@WebFault(name = "$esc.literal($field.Name)", targetNamespace = "$esc.literal($field.TargetNamespace)")
 #end
 #if ($markGenerated == "true")
 @Generated(value = "org.apache.cxf.tools.wsdlto.WSDLToJava"#if ($suppressGeneratedDate != "true"), date = "$currentdate"#end, comments = "$fullversion")
