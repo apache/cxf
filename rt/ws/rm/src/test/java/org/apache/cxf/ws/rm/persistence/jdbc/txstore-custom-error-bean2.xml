@@ -24,8 +24,8 @@
             <ref bean="testStore"/>
         </wsrm-mgr:store>
     </wsrm-mgr:rmManager>
-    <wsrm-mgr:jdbcStore id="testStore" userName="scott" password="abc123" 
-    	driverClassName="org.apache.derby.jdbc.EmbeddedDriver" 
-    	url="jdbc:derby:target/wsrmdb5;create=true" 
-    	tableExistsState="I6000"/>
+    <wsrm-mgr:jdbcStore id="testStore" userName="scott" password="abc123"
+        driverClassName="org.h2.Driver" 
+        url="jdbc:h2:mem:wsrmdb5;MODE=Derby" 
+        tableExistsState="I6000"/>
 </beans>
