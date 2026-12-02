@@ -33,6 +33,11 @@ import javax.xml.stream.XMLStreamWriter;
 
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.ValidationEventHandler;
+import org.apache.cxf.Bus;
+import org.apache.cxf.bus.extension.ExtensionManagerBus;
+import org.apache.cxf.common.spi.ClassLoaderProxyService;
+import org.apache.cxf.common.spi.ClassLoaderService;
+import org.apache.cxf.common.spi.GeneratedNamespaceClassLoader;
 import org.apache.cxf.databinding.DataWriter;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.jaxb.JAXBDataBinding;
@@ -340,7 +345,25 @@ public class XMLStreamDataWriterTest {
 
     @Test
     public void testWriteWithContextualNamespaceDecls() throws Exception {
-        JAXBDataBinding db = getTestWriterFactory(GreetMe.class);
+        writeWithContextualNamespaceDecls(getTestWriterFactory(GreetMe.class));
+    }
+
+    @Test
+    public void testWriteWithContextualNamespaceDeclsWithoutClassGeneration() throws Exception {
+        // the load only setup recommended when the classes are generated at build time, e.g. for GraalVM
+        Bus bus = new ExtensionManagerBus();
+        try {
+            bus.setExtension(new ClassLoaderProxyService(new GeneratedNamespaceClassLoader(bus)),
+                             ClassLoaderService.class);
+            JAXBDataBinding db = getTestWriterFactory(GreetMe.class);
+            db.setBus(bus);
+            writeWithContextualNamespaceDecls(db);
+        } finally {
+            bus.shutdown(true);
+        }
+    }
+
+    private void writeWithContextualNamespaceDecls(JAXBDataBinding db) throws Exception {
         Map<String, String> nspref = new HashMap<>();
         nspref.put("http://apache.org/hello_world_soap_http/types", "x");
         db.setNamespaceMap(nspref);
@@ -362,6 +385,8 @@ public class XMLStreamDataWriterTest {
             //https://bugs.eclipse.org/bugs/show_bug.cgi?id=421463
 
             assertEquals("<x:greetMe><x:requestType>Hello</x:requestType></x:greetMe>", xstr);
+        } else {
+            assertTrue(xstr, xstr.startsWith("<x:greetMe"));
         }
     }
 

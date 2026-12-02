@@ -46,6 +46,7 @@
             com.sun.tools*;resolution:=optional,
             com.sun.xml*;resolution:=optional,
             com.sun.codemodel.writer;resolution:=optional,
+            org.eclipse.persistence*;resolution:=optional,
             org.slf4j*;resolution:=optional;version="${cxf.osgi.slf4j.version}",
             org.springframework.cglib*;resolution:=optional;version="${cxf.osgi.spring.version}",
             org.springframework.aop*;resolution:=optional;version="${cxf.osgi.spring.version}",
@@ -106,6 +107,13 @@
         <dependency>
             <groupId>org.glassfish.jaxb</groupId>
             <artifactId>jaxb-runtime</artifactId>
+        </dependency>
+        <dependency>
+            <!-- only for the namespace prefix mapper of EclipseLink MOXy -->
+            <groupId>org.eclipse.persistence</groupId>
+            <artifactId>org.eclipse.persistence.core</artifactId>
+            <scope>provided</scope>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
