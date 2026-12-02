@@ -23,8 +23,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Properties;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 import javax.security.auth.callback.CallbackHandler;
 
@@ -35,6 +40,7 @@ import org.apache.cxf.common.util.PropertyUtils;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.phase.PhaseInterceptorChain;
 import org.apache.cxf.resource.ResourceManager;
+import org.apache.cxf.rt.security.SecurityConstants;
 
 /**
  * Some common functionality
@@ -189,5 +195,31 @@ public final class SecurityUtils {
             return PropertyUtils.isTrue(value);
         }
         return defaultValue;
+    }
+
+    /**
+     * Get the subject certificate constraints configured via SecurityConstants.SUBJECT_CERT_CONSTRAINTS, split
+     * using SecurityConstants.CERT_CONSTRAINTS_SEPARATOR (a comma by default) and compiled to regular
+     * expressions. An empty collection is returned if no constraints are configured.
+     *
+     * @throws PatternSyntaxException if a configured constraint is not a valid regular expression
+     */
+    public static Collection<Pattern> getSubjectCertConstraints(Message message) {
+        Object certConstraints = getSecurityPropertyValue(SecurityConstants.SUBJECT_CERT_CONSTRAINTS, message);
+        if (!(certConstraints instanceof String) || ((String)certConstraints).isEmpty()) {
+            return Collections.emptyList();
+        }
+        String separator =
+            (String)getSecurityPropertyValue(SecurityConstants.CERT_CONSTRAINTS_SEPARATOR, message);
+        if (separator == null || separator.isEmpty()) {
+            separator = ",";
+        }
+
+        String[] certConstraintsList = ((String)certConstraints).split(separator);
+        Collection<Pattern> subjectCertConstraints = new ArrayList<>(certConstraintsList.length);
+        for (String certConstraint : certConstraintsList) {
+            subjectCertConstraints.add(Pattern.compile(certConstraint.trim()));
+        }
+        return subjectCertConstraints;
     }
 }
