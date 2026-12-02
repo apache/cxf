@@ -156,8 +156,9 @@ public final class PackageUtils {
             char c = token.charAt(i);
 
             if (i == 0 && !Character.isJavaIdentifierStart(c)) {
-                // prefix an '_' if the first char is illegal
-                newToken.append('_').append(c);
+                // prefix an '_' if the first char is illegal, and replace the char
+                // itself too if it cannot appear in an identifier at all
+                newToken.append('_').append(Character.isJavaIdentifierPart(c) ? c : '_');
             } else if (!Character.isJavaIdentifierPart(c)) {
                 // replace the char with an '_' if it is illegal
                 newToken.append('_');

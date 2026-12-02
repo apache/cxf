@@ -34,6 +34,7 @@ import org.apache.cxf.common.i18n.Message;
 import org.apache.cxf.common.logging.LogUtils;
 import org.apache.cxf.helpers.FileUtils;
 import org.apache.cxf.tools.util.FileWriterUtil;
+import org.apache.cxf.tools.util.JavaSourceEscaper;
 import org.apache.cxf.version.Version;
 import org.apache.velocity.Template;
 import org.apache.velocity.VelocityContext;
@@ -105,6 +106,7 @@ public final class VelocityGenerator {
 
         try (VelocityWriter writer = new VelocityWriter(outputs)) {
             ctx.put("out", writer);
+            ctx.put("esc", JavaSourceEscaper.INSTANCE);
             tmpl.merge(ctx, writer);
         } catch (Exception e) {
             Message msg = new Message("VELOCITY_ENGINE_WRITE_ERRORS", LOG);

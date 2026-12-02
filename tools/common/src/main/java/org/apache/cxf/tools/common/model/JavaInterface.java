@@ -34,6 +34,7 @@ import javax.jws.soap.SOAPBinding;
 import org.w3c.dom.Element;
 
 import org.apache.cxf.tools.common.ToolException;
+import org.apache.cxf.tools.util.JavaSourceEscaper;
 
 public class JavaInterface implements JavaAnnotatable {
 
@@ -104,14 +105,12 @@ public class JavaInterface implements JavaAnnotatable {
 
     /**
      * Make sure documentation text taken from a WSDL or WADL cannot terminate
-     * the enclosing comment block. Unicode escapes are neutralized as well since
-     * the compiler translates them before lexing.
+     * the enclosing comment block.
+     *
+     * @see JavaSourceEscaper#escapeJavaDocContent(String)
      */
     public static String escapeJavaDocContent(String s) {
-        if (s == null || s.indexOf("\\u") == -1 && s.indexOf("*/") == -1) {
-            return s;
-        }
-        return s.replace("\\u", "&#92;u").replace("*/", "*&#47;");
+        return JavaSourceEscaper.escapeJavaDocContent(s);
     }
 
     public void setWebServiceName(String wsn) {

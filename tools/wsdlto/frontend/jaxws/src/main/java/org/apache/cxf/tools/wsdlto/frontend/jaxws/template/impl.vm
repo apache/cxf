@@ -41,16 +41,16 @@ import ${import};
 
 @javax.jws.WebService(
 #if ($service.ServiceName != "")
-                      serviceName = "$service.ServiceName",
+                      serviceName = "$esc.literal($service.ServiceName)",
 #end
 #if ($port != "")
-                      portName = "$port",
+                      portName = "$esc.literal($port)",
 #end
 #if ($service.Namespace != "")
-                      targetNamespace = "$service.Namespace",
+                      targetNamespace = "$esc.literal($service.Namespace)",
 #end
 #if ($intf.Location != "")
-                      wsdlLocation = "$intf.Location",
+                      wsdlLocation = "$esc.literal($intf.Location)",
 #end
                       endpointInterface = "$intf.PackageName.$intf.Name")
 

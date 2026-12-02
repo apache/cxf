@@ -42,7 +42,7 @@ public class ${serverClassName}{
     protected ${serverClassName}() throws java.lang.Exception {
         System.out.println("Starting Server");
         Object implementor = new ${impl}();
-        String address = "${address}";
+        String address = "$esc.literal($address)";
         Endpoint.publish(address, implementor);
     }
 
