@@ -204,6 +204,7 @@ public class SamlTokenInterceptor extends AbstractTokenInterceptor {
             PropertyUtils.isTrue(SecurityUtils.getSecurityPropertyValue(SecurityConstants.ENABLE_REVOCATION,
                                                                         message));
         data.setEnableRevocation(enableRevocation);
+        data.setSubjectCertConstraints(SecurityUtils.getSubjectCertConstraints(message));
 
         WSDocInfo wsDocInfo = new WSDocInfo(tokenElement.getOwnerDocument());
         data.setWsDocInfo(wsDocInfo);
