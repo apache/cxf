@@ -28,11 +28,11 @@ import org.apache.cxf.ws.rm.SourceSequence;
 import org.apache.cxf.ws.rm.persistence.RMStoreException;
 import org.apache.cxf.ws.rm.v200702.Identifier;
 
-import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
-import static org.junit.Assert.assertTrue;
+import static org.hamcrest.CoreMatchers.startsWith;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.fail;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -45,25 +45,18 @@ public class RMTxStoreTest extends RMTxStoreTestBase {
     public static void setUpOnce() {
         RMTxStoreTestBase.setUpOnce();
 
-        RMTxStore.deleteDatabaseFiles();
-
-        store = new RMTxStore();
-        store.setDriverClassName("org.apache.derby.jdbc.EmbeddedDriver");
+        store = new RMTxStore() {
+            @Override
+            protected boolean isRecoverableError(SQLException ex) {
+                // check for a transient or non-transient connection exception
+                return ex.getSQLState() != null && ex.getSQLState().startsWith("90007");
+            }
+        };
+        store.setDriverClassName("org.h2.Driver");
+        store.setUrl("jdbc:h2:mem:rmdbpc;MODE=Derby;");
+        store.setTableExistsState("42S01");
         store.init();
     }
-
-    @AfterClass
-    public static void tearDownOnce() {
-        /*
-        try {
-            store.getConnection().close();
-        } catch (SQLException ex) {
-            ex.printStackTrace();
-        }
-        */
-        RMTxStore.deleteDatabaseFiles(RMTxStore.DEFAULT_DATABASE_NAME, false);
-    }
-
 
     @Test
     public void testReconnect() throws Exception {
@@ -93,7 +86,7 @@ public class RMTxStoreTest extends RMTxStoreTestBase {
         } catch (RMStoreException ex) {
             SQLException se = (SQLException)ex.getCause();
             // expects a transient or non-transient connection exception
-            assertTrue(se.getSQLState().startsWith("08"));
+            assertThat(se.getSQLState(), startsWith("90007"));
         }
 
         // wait 200 msecs to make sure an reconnect is attempted

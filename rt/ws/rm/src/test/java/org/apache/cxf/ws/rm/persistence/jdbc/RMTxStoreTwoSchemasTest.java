@@ -25,7 +25,6 @@ import org.apache.cxf.ws.rm.ProtocolVariation;
 import org.apache.cxf.ws.rm.SourceSequence;
 import org.apache.cxf.ws.rm.v200702.Identifier;
 
-import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -47,25 +46,19 @@ public class RMTxStoreTwoSchemasTest {
 
     @BeforeClass
     public static void setUpOnce() {
-        RMTxStore.deleteDatabaseFiles(TEST_DB_NAME, true);
-
         store1 = createStore("ONE");
         store2 = createStore("TWO");
     }
 
-    @AfterClass
-    public static void tearDownOnce() {
-        RMTxStore.deleteDatabaseFiles(TEST_DB_NAME, false);
-    }
-
     private static RMTxStore createStore(String sn) {
         RMTxStore store = new RMTxStore();
-        store.setDriverClassName("org.apache.derby.jdbc.EmbeddedDriver");
+        store.setDriverClassName("org.h2.Driver");
 
         // workaround for the db file deletion problem during the tests
-        store.setUrl(MessageFormat.format("jdbc:derby:{0};create=true", TEST_DB_NAME));
+        store.setUrl(MessageFormat.format("jdbc:h2:mem:{0};MODE=Derby;", TEST_DB_NAME, sn));
 
         // use the specified schema
+        store.setTableExistsState("42S01");
         store.setSchemaName(sn);
         store.init();
 

@@ -111,7 +111,6 @@
         <cxf.commons-logging.version>1.4.0</cxf.commons-logging.version>
         <cxf.commons-text.version>1.15.0</cxf.commons-text.version>
         <cxf.checkstyle.version>14.4.0</cxf.checkstyle.version>
-        <cxf.derby.version>10.17.1.0</cxf.derby.version>
         <cxf.dom4j.version>2.2.0</cxf.dom4j.version>
         <cxf.dropwizard3.version>3.2.6</cxf.dropwizard3.version>
         <cxf.dropwizard4.version>4.2.40</cxf.dropwizard4.version>
@@ -135,6 +134,7 @@
         <cxf.httpcomponents.core.version>4.4.16</cxf.httpcomponents.core.version>
         <cxf.httpcomponents.client5.version>5.6.5</cxf.httpcomponents.client5.version>
         <cxf.httpcomponents.core5.version>5.5</cxf.httpcomponents.core5.version>
+        <cxf.h2.version>2.5.252</cxf.h2.version>
         <cxf.jackson.version>3.3.0</cxf.jackson.version>
         <cxf.jackson.databind.version>3.3.0</cxf.jackson.databind.version>
         <cxf.jackson.annotations.version>2.23</cxf.jackson.annotations.version>
@@ -502,7 +502,6 @@
                             <java.awt.headless>${java.awt.headless}</java.awt.headless>
                             <java.util.logging.config.file>${basedir}/target/test-classes/logging.properties</java.util.logging.config.file>
                             <org.apache.activemq.default.directory.prefix>${basedir}/target/ActiveMQ/</org.apache.activemq.default.directory.prefix>
-                            <derby.system.home>${basedir}/target/derby</derby.system.home>
                             <spring.validation.mode>${cxf.spring.validation.mode}</spring.validation.mode>
                             <server.launcher.vmargs>${cxf.server.launcher.vmargs}</server.launcher.vmargs>
                             <org.apache.cxf.transport.http.async.usePolicy>ASYNC_ONLY</org.apache.cxf.transport.http.async.usePolicy>
@@ -898,21 +897,6 @@
                 <groupId>io.projectreactor</groupId>
                 <artifactId>reactor-core</artifactId>
                 <version>${cxf.reactor.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.derby</groupId>
-                <artifactId>derby</artifactId>
-                <version>${cxf.derby.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.derby</groupId>
-                <artifactId>derbyshared</artifactId>
-                <version>${cxf.derby.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.derby</groupId>
-                <artifactId>derbytools</artifactId>
-                <version>${cxf.derby.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.httpcomponents</groupId>
@@ -2384,7 +2368,6 @@
                 <jdk>[17,21)</jdk>
             </activation>
             <properties>
-                <cxf.derby.version>10.16.1.1</cxf.derby.version>
                 <cxf.lucene.version>9.12.3</cxf.lucene.version>
                 <cxf.grizzly.version>4.0.2</cxf.grizzly.version>
                 <cxf.checkstyle.version>12.3.1</cxf.checkstyle.version>

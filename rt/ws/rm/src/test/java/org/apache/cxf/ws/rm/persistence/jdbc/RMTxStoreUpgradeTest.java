@@ -29,8 +29,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -72,25 +70,16 @@ public class RMTxStoreUpgradeTest {
 
     private static final String TEST_DB_NAME = "rmdbu";
 
-    @BeforeClass
-    public static void setUpOnce() {
-        RMTxStore.deleteDatabaseFiles(TEST_DB_NAME, true);
-    }
-
-    @AfterClass
-    public static void tearDownOnce() {
-        RMTxStore.deleteDatabaseFiles(TEST_DB_NAME, false);
-    }
-
     @Test
     public void testUpgradeTables() throws Exception {
         TestRMTxStore store = new TestRMTxStore();
-        store.setDriverClassName("org.apache.derby.jdbc.EmbeddedDriver");
+        store.setDriverClassName("org.h2.Driver");
 
         // workaround for the db file deletion problem during the tests
-        store.setUrl(MessageFormat.format("jdbc:derby:{0};create=true", TEST_DB_NAME));
+        store.setUrl(MessageFormat.format("jdbc:h2:mem:{0};MODE=Derby;", TEST_DB_NAME));
 
         // use the old db definitions to create the tables
+        store.setTableExistsState("42S01");
         store.init();
 
         // verify the absence of the new columns in the tables
