@@ -24,6 +24,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.cxf.tools.util.JavaSourceEscaper;
+
 public final class JAnnotationElement {
     private String name;
     private Object value;
@@ -145,7 +147,8 @@ public final class JAnnotationElement {
 
     private void getStringValue(final StringBuilder sb, final Object obj) {
         sb.append('"');
-        sb.append(obj);
+        // values typically come from the WSDL, so they must stay inside the literal
+        sb.append(JavaSourceEscaper.escapeStringLiteral(obj.toString()));
         sb.append('"');
     }
 
