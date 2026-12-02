@@ -76,6 +76,7 @@
         <cxf.osgi.jakarta.mail.version>[2,3)</cxf.osgi.jakarta.mail.version>
         <cxf.osgi.jakarta.servlet.version>[5,6)</cxf.osgi.jakarta.servlet.version>
         <cxf.osgi.jakarta.xml.ws.version>[4,5)</cxf.osgi.jakarta.xml.ws.version>
+        <cxf.osgi.jakarta.ws.rs.version>[3,4)</cxf.osgi.jakarta.ws.rs.version>
         <cxf.osgi.cdi.version>[3,4)</cxf.osgi.cdi.version>
         <cxf.osgi.jakarta.jwsapi.version>[4,5)</cxf.osgi.jakarta.jwsapi.version>
         <cxf.osgi.saaj.version>[3,4)</cxf.osgi.saaj.version>
