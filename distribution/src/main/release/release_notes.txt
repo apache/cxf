@@ -1,4 +1,4 @@
-Apache CXF 4.2.4 Release Notes
+Apache CXF 4.2.5 Release Notes
 
 1. Overview
 
@@ -51,7 +51,7 @@ for further information and requirements for upgrading from earlier
 versions of CXF.
 
 
-4.2.4 fixes over 8 JIRA issues reported by users and the community.
+4.2.5 fixes over 54 JIRA issues reported by users and the community.
 
 
 2. Installation Prerequisites 
@@ -94,16 +94,63 @@ for caveats when upgrading.
 7. Specific issues, features, and improvements fixed in this version
 
 ** Bug
-    * [CXF-9032] - JWK keystore type is not getting loaded if JWT contains x5t header
-    * [CXF-9234] - Concurrent DynamicClientFactory.createClient for the same WSDL url corrupts the cached schema DOM and spins forever at 100% CPU
-    * [CXF-9235] - Invocation.Builder.property() settings ignored by HTTP transport for set.content.type.for.empty.request
-    * [CXF-9240] - OAuthJSONProvider.appendJsonPair() does not escape JSON string values — output injection / malformed JSON in introspect & token responses
-    * [CXF-9241] - ImplicitConfidentialGrantService violates RFC 6749 §4.2.2 by issuing Refresh Tokens in the Implicit Flow
-    * [CXF-9245] - Race Condition in ServerLifeCycleManagerImpl#stopServer()
-    * [CXF-9250] - HttpClientHTTPConduit: failed exchange without request body is re-sent endlessly from the exceptionally callback (e.g. remote WSDL fetch)
+    * [CXF-4586] - Management of spring context and bean definition
+    * [CXF-5502] - WsdlServiceFactory does not fill service endpoints
+    * [CXF-6301] - No callback raised when receiving an invalid SOAPFault
+    * [CXF-6737] - ClientProxyFactoryBean doesn't work with void methods
+    * [CXF-6821] - XMLJavaTypeAdapter not working in Exception Classes
+    * [CXF-6880] - ODATA Parser : searching object from Id of its nested object failed
+    * [CXF-6955] - WS-RM 3.x encrypted attachments are saved for retransmission
+    * [CXF-7214] - Login  Register  Changing reply-to causes NPE in MessageSenderInterceptor.java
+    * [CXF-7232] - Soap Async is incompatible with AutoRedirect=true
+    * [CXF-7330] - org.apache.cxf.jaxrs.provider.ProviderFactory.handleMapper fails when using multiply bounded types
+    * [CXF-7404] - The GZIP feature should set Vary: Accept-Encoding always
+    * [CXF-7455] - IndexOutOfBoundsException when message part is missing
+    * [CXF-7457] - ContainerRequestContextImpl.setRequestUri(URI) does not allow to remove all query parameters
+    * [CXF-7538] - SOAP header silently removed in case of missing configuration parameters
+    * [CXF-7647] - MethodDispatcher may return invalid method for OperationResourceInfo object
+    * [CXF-7903] - Preserve reason phrase in ResponseContext.setStatusInfo
+    * [CXF-7986] - WebClient.path method overwrites base URL when given unencoded URL as input
+    * [CXF-8142] - WSDLManager.removeDefinition doesn't work well
+    * [CXF-8156] - Incorrect service name displayed in logs during Runtime Exception
+    * [CXF-8184] - cxf-codegen-plugin fails sporadically with FOUND_NO_FRONTEND: NPE in AbstractToolContainer
+    * [CXF-8228] - User generated headers in http responses are not logged
+    * [CXF-8272] - getting IOException: stream is closed after calling @Oneway SAP-Service
+    * [CXF-8297] - Getting NPE after upgrade to CXF 3.3.6
+    * [CXF-8769] - inherited static method 'fromString(String)' not considered on localTransport
+    * [CXF-8922] - @Multipart for type java.lang.Integer returning null
+    * [CXF-9035] - Fix java.util.ConcurrentModificationException at org.apache.cxf.message.MessageImpl.calcContextCache
+    * [CXF-9072] - NewCookieHeaderProvider does not support SameSite attribute on cookies
+    * [CXF-9083] - HTTPConduit prints POST all form parameters to the debug log when handleRedirects
+    * [CXF-9135] - Second async javax call fails with allowChunking=false
+    * [CXF-9140] - WebClient.invoke() hang with connection Keep-Alive
+    * [CXF-9163] - OSGI Problems with cxf-rt-frontend-jaxws
+    * [CXF-9251] - Possible Memory Leak with DelayedCachedOutputStreamCleaner and IOException Connection Reset by peer
+    * [CXF-9257] - Client futures never complete if the async callback throws
+    * [CXF-9258] - WS-RM retransmission of messages with attachments (SwA/MTOM) sends an invalid multipart request
+    * [CXF-9259] - JCache security cache shutdown affects other users, and WS-Security replay-cache expiry is ignored
+    * [CXF-9261] - Decouple adding bc-fips dependency from FIPS dependent behavior at runtime
+    * [CXF-9265] - Closing or finalizing a JAX-RS client proxy closes the conduit of its sub-resource proxies
+    * [CXF-9266] - HttpClientHTTPConduit: a shared HttpClient uses another client's proxy and TLS settings
+    * [CXF-9267] - Race Condition in HttpClientHTTPConduit.HttpClientBodyPublisher hides Connection Timeout exception
+    * [CXF-9268] - AsyncHTTPConduit (hc5) deadlocks in SharedInputBuffer with httpcore5 5.4.4 (32 KiB HTTP/1.1 buffer); receive timeout does not fire
+    * [CXF-9271] - http-hc5: SharedInputBuffer.consumeContent() can park the I/O reactor thread forever — close()/shutdown() never signal suspendInput
+    * [CXF-9272] - HttpClientHTTPConduit: async call to a refused connection sometimes never calls the ClientCallback (regression from CXF-9250)
+    * [CXF-9275] - HTTPConduit overwrites a decoupled SOAP reply with a late empty HTTP 202 acknowledgement
+    * [CXF-9276] - WS-RM client with an anonymous AcksTo and a decoupled endpoint: every two-way call fails
+    * [CXF-9277] - ClientImpl can lose the reply of a decoupled call to a late message
+    * [CXF-9281] - ensure we can configure TLS namedGroup per endpoint
+    * [CXF-9283] - JCacheReplayCache holds an identifier that expires beyond the max TTL for the default TTL only
+    * [CXF-9285] - NamespaceMapper generation and loading problems: the load-only setup loses namespace prefixes, an NPE is logged, and the precompiled mapper's method name doesn't match
 
 
 
 
 ** Improvement
-    * [CXF-9233] - AbstractLoggingInterceptor.LIVE_LOGGING_PROP already set in the message properties, so RESP_OUT log is disable :(  
+    * [CXF-8455] - Support Java Records (JDK16+)
+    * [CXF-9220] - Remove Apache Derby dependency since it is retired
+    * [CXF-9255] - WS-RM: retransmissions of messages cached in the same millisecond may run out of order and stall in-order delivery until the receive timeout
+    * [CXF-9256] - Re-enable kerberos tests on IBM
+    * [CXF-9260] - Reject WEB-INF and META-INF paths in AbstractHTTPServlet - #3626
+    * [CXF-9274] - Limit the decompressed size of gzip-encoded messages
+
