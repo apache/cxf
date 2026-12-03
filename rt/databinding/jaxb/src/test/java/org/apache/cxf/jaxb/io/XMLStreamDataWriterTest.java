@@ -386,7 +386,9 @@ public class XMLStreamDataWriterTest {
 
             assertEquals("<x:greetMe><x:requestType>Hello</x:requestType></x:greetMe>", xstr);
         } else {
-            assertTrue(xstr, xstr.startsWith("<x:greetMe"));
+            // MOXy still declares the contextual namespace (see the bug above), but uses the mapped prefix
+            assertEquals("<x:greetMe xmlns:x=\"http://apache.org/hello_world_soap_http/types\">"
+                         + "<x:requestType>Hello</x:requestType></x:greetMe>", xstr);
         }
     }
 

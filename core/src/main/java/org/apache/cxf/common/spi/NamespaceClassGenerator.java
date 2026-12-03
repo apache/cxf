@@ -31,11 +31,11 @@ import org.apache.cxf.common.logging.LogUtils;
 /**
  * Returns the namespace prefix mapper class for the JAXB runtime of a marshaller. The mappers are precompiled
  * ({@link NamespaceMapper} for the GlassFish JAXB runtime, {@link EclipseNamespaceMapper} for EclipseLink MOXy),
- * so no class is generated any more.
+ * so no class is generated any more. The class keeps its name, as it is the default {@link NamespaceClassCreator}.
  */
 public class NamespaceClassGenerator extends ClassGeneratorClassLoader implements NamespaceClassCreator {
 
-    private static final Logger LOG = LogUtils.getL7dLogger(ClassGeneratorClassLoader.class);
+    private static final Logger LOG = LogUtils.getL7dLogger(NamespaceClassGenerator.class);
 
     public NamespaceClassGenerator(Bus bus) {
         super(bus);
@@ -47,10 +47,14 @@ public class NamespaceClassGenerator extends ClassGeneratorClassLoader implement
     }
 
     static Class<?> getNamespaceMapper(Class<?> mcls) {
+        if (!mcls.getName().contains("eclipse")) {
+            return NamespaceMapper.class;
+        }
         try {
-            return mcls.getName().contains("eclipse") ? EclipseNamespaceMapper.class : NamespaceMapper.class;
+            // EclipseNamespaceMapper extends a MOXy class and EclipseLink is an optional dependency of cxf-core,
+            // so resolving it throws a NoClassDefFoundError when EclipseLink is not visible to cxf-core
+            return EclipseNamespaceMapper.class;
         } catch (LinkageError ex) {
-            // the JAXB runtime the mapper extends is not visible to cxf-core
             LOG.log(Level.INFO, "Could not create a NamespaceMapper compatible with Marshaller class "
                 + mcls.getName(), ex);
             return null;

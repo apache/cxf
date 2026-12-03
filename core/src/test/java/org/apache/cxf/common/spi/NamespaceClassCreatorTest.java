@@ -19,6 +19,9 @@
 
 package org.apache.cxf.common.spi;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -97,8 +100,52 @@ public class NamespaceClassCreatorTest {
     }
 
     @Test
+    public void testNoMapperForEclipseLinkMoxyWithoutEclipseLink() throws Exception {
+        ClassLoader loader = new WithoutEclipseLinkClassLoader(NamespaceClassCreatorTest.class.getClassLoader());
+        Method getNamespaceMapper = loader.loadClass(NamespaceClassGenerator.class.getName())
+            .getDeclaredMethod("getNamespaceMapper", Class.class);
+        getNamespaceMapper.setAccessible(true);
+
+        assertNull(getNamespaceMapper.invoke(null, XMLMarshaller.class));
+        assertSame(NamespaceMapper.class, getNamespaceMapper.invoke(null, MarshallerImpl.class));
+    }
+
+    @Test
     public void testNoMapperClass() {
         assertNull(new ClassLoaderProxyService((mcls, map) -> null)
             .createNamespaceWrapperInstance(MarshallerImpl.class, PREFIXES));
+    }
+
+    /**
+     * Defines NamespaceClassGenerator and EclipseNamespaceMapper itself and hides EclipseLink, as when EclipseLink
+     * is not visible to cxf-core.
+     */
+    private static final class WithoutEclipseLinkClassLoader extends ClassLoader {
+        WithoutEclipseLinkClassLoader(ClassLoader parent) {
+            super(parent);
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            synchronized (getClassLoadingLock(name)) {
+                if (name.startsWith("org.eclipse.persistence.")) {
+                    throw new ClassNotFoundException(name);
+                }
+                if (!name.equals(NamespaceClassGenerator.class.getName())
+                    && !name.equals(EclipseNamespaceMapper.class.getName())) {
+                    return super.loadClass(name, resolve);
+                }
+                Class<?> cls = findLoadedClass(name);
+                if (cls == null) {
+                    try (InputStream in = getParent().getResourceAsStream(name.replace('.', '/') + ".class")) {
+                        byte[] bytes = in.readAllBytes();
+                        cls = defineClass(name, bytes, 0, bytes.length);
+                    } catch (IOException ex) {
+                        throw new ClassNotFoundException(name, ex);
+                    }
+                }
+                return cls;
+            }
+        }
     }
 }

@@ -46,7 +46,7 @@
             com.sun.tools*;resolution:=optional,
             com.sun.xml*;resolution:=optional,
             com.sun.codemodel.writer;resolution:=optional,
-            org.eclipse.persistence*;resolution:=optional,
+            org.eclipse.persistence*;resolution:=optional;version="[4,6)",
             org.slf4j*;resolution:=optional;version="${cxf.osgi.slf4j.version}",
             org.springframework.cglib*;resolution:=optional;version="${cxf.osgi.spring.version}",
             org.springframework.aop*;resolution:=optional;version="${cxf.osgi.spring.version}",
@@ -109,7 +109,10 @@
             <artifactId>jaxb-runtime</artifactId>
         </dependency>
         <dependency>
-            <!-- only for the namespace prefix mapper of EclipseLink MOXy -->
+            <!-- only for org.apache.cxf.common.jaxb.EclipseNamespaceMapper, the namespace prefix mapper of
+                 EclipseLink MOXy, which has to extend the MOXy class
+                 org.eclipse.persistence.internal.oxm.record.namespaces.MapNamespacePrefixMapper (unchanged from
+                 EclipseLink 4.0 to 5.0). Without EclipseLink, NamespaceClassGenerator returns no mapper for MOXy. -->
             <groupId>org.eclipse.persistence</groupId>
             <artifactId>org.eclipse.persistence.core</artifactId>
             <scope>provided</scope>
