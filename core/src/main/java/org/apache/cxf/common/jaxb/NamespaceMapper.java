@@ -24,7 +24,7 @@ import java.util.Map;
 import org.glassfish.jaxb.runtime.marshaller.NamespacePrefixMapper;
 
 
-public final class NamespaceMapper extends NamespacePrefixMapper {
+public final class NamespaceMapper extends NamespacePrefixMapper implements ContextualNamespaceMapper {
     private static final String[] EMPTY_STRING = new String[0];
 
     private final Map<String, String> nspref;
@@ -44,13 +44,21 @@ public final class NamespaceMapper extends NamespacePrefixMapper {
         return suggestion;
     }
 
-    public void setContextualNamespace(String[] contextualNamespaceDecls) {
+    @Override
+    public void setContextualNamespaceDecls(String[] contextualNamespaceDecls) {
         this.nsctxt = contextualNamespaceDecls;
     }
 
+    /**
+     * @deprecated use {@link #setContextualNamespaceDecls(String[])}, which is the method the JAXB data binding calls
+     */
+    @Deprecated
+    public void setContextualNamespace(String[] contextualNamespaceDecls) {
+        setContextualNamespaceDecls(contextualNamespaceDecls);
+    }
+
+    @Override
     public String[] getContextualNamespaceDecls() {
         return nsctxt;
     }
-
-
 }

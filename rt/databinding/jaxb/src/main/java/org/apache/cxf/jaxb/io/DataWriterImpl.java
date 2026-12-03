@@ -39,6 +39,7 @@ import jakarta.xml.bind.annotation.adapters.XmlAdapter;
 import jakarta.xml.bind.attachment.AttachmentMarshaller;
 import org.apache.cxf.Bus;
 import org.apache.cxf.common.i18n.Message;
+import org.apache.cxf.common.jaxb.ContextualNamespaceMapper;
 import org.apache.cxf.common.jaxb.JAXBUtils;
 import org.apache.cxf.common.logging.LogUtils;
 import org.apache.cxf.common.util.ReflectionUtil;
@@ -197,23 +198,28 @@ public class DataWriterImpl<T> extends JAXBDataBase implements DataWriter<T> {
         return marshaller;
     }
 
-    //REVISIT should this go into JAXBUtils?
     private static void setContextualNamespaceDecls(Object mapper, Map<String, String> nsctxt) {
+        if (mapper == null) {
+            return;
+        }
+        String[] args = new String[nsctxt.size() * 2];
+        int ai = 0;
+        for (Entry<String, String> nsp : nsctxt.entrySet()) {
+            args[ai++] = nsp.getValue();
+            args[ai++] = nsp.getKey();
+        }
+        if (mapper instanceof ContextualNamespaceMapper) {
+            ((ContextualNamespaceMapper)mapper).setContextualNamespaceDecls(args);
+            return;
+        }
+        // a mapper from a custom ClassLoaderService
         try {
             Method m = ReflectionUtil.getDeclaredMethod(mapper.getClass(),
                                                         "setContextualNamespaceDecls", new Class<?>[]{String[].class});
-            String[] args = new String[nsctxt.size() * 2];
-            int ai = 0;
-            for (Entry<String, String> nsp : nsctxt.entrySet()) {
-                args[ai++] = nsp.getValue();
-                args[ai++] = nsp.getKey();
-            }
             m.invoke(mapper, new Object[]{args});
         } catch (Exception e) {
-            // ignore
             LOG.log(Level.WARNING, "Failed to set the contextual namespace map", e);
         }
-
     }
 
     public void write(Object obj, MessagePartInfo part, T output) {

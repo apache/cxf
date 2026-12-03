@@ -23,9 +23,9 @@ import java.util.Map;
 
 import org.apache.cxf.Bus;
 
-/** If class has been generated during build time
- *  (use @see org.apache.cxf.common.spi.GeneratedClassClassLoaderCapture capture to save bytes)
- *  you can set class loader to avoid class generation during runtime:
+/**
+ * The namespace prefix mappers are precompiled now, so this returns the same classes as
+ * {@link NamespaceClassGenerator}; it is kept for the setups that use it to avoid class generation at runtime:
  *  bus.setExtension(new GeneratedNamespaceClassLoader(bus), NamespaceClassCreator.class);
  * @author olivier dufour
  */
@@ -35,18 +35,7 @@ public class GeneratedNamespaceClassLoader extends GeneratedClassClassLoader imp
     }
     
     @Override
-    public synchronized Class<?> createNamespaceWrapperClass(Class<?> mcls, Map<String, String> map) {
-        String postFix = "";
-
-        if (mcls.getName().contains("eclipse")) {
-            return findClass("org.apache.cxf.jaxb.EclipseNamespaceMapper",
-                    NamespaceClassCreator.class);
-        } else if (mcls.getName().contains(".internal")) {
-            postFix = "Internal";
-        } else if (mcls.getName().contains("com.sun")) {
-            postFix = "RI";
-        }
-
-        return findClass("org.apache.cxf.jaxb.NamespaceMapper" + postFix, NamespaceClassCreator.class);
+    public Class<?> createNamespaceWrapperClass(Class<?> mcls, Map<String, String> map) {
+        return NamespaceClassGenerator.getNamespaceMapper(mcls);
     }
 }

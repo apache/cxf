@@ -29,6 +29,8 @@ package org.apache.cxf.common.spi;
  *  bus.setExtension(new WrapperClassLoader(bus), WrapperClassCreator.class);
  *  bus.setExtension(new FactoryClassLoader(bus), FactoryClassCreator.class);
  *  bus.setExtension(new GeneratedNamespaceClassLoader(bus), NamespaceClassCreator.class);
+ *  The namespace prefix mappers are precompiled, so no namespace class is captured; GeneratedNamespaceClassLoader
+ *  returns the precompiled mapper.
  * @author olivier dufour
  */
 public interface GeneratedClassClassLoaderCapture {
