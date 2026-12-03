@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bindings xmlns="https://jakarta.ee/xml/ns/jaxb" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+          xmlns:tns="urn:acme:lib" version="3.0">
+    <bindings scd="x-schema::tns" xmlns:tns="urn:acme:lib">
+        <schemaBindings map="false"/>
+        <bindings scd="~tns:Foo">
+            <class ref="acme.lib.Foo"/>
+        </bindings>
+    </bindings>
+</bindings>
