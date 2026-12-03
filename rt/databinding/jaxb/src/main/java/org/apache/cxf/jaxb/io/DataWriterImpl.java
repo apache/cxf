@@ -200,6 +200,9 @@ public class DataWriterImpl<T> extends JAXBDataBase implements DataWriter<T> {
 
     //REVISIT should this go into JAXBUtils?
     private static void setContextualNamespaceDecls(Object mapper, Map<String, String> nsctxt) {
+        if (mapper == null) {
+            return;
+        }
         try {
             Method m = ReflectionUtil.getDeclaredMethod(mapper.getClass(),
                                                         "setContextualNamespaceDecls", new Class<?>[]{String[].class});

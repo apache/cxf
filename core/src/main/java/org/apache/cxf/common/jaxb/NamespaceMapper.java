@@ -44,13 +44,19 @@ public final class NamespaceMapper extends NamespacePrefixMapper {
         return suggestion;
     }
 
-    public void setContextualNamespace(String[] contextualNamespaceDecls) {
+    public void setContextualNamespaceDecls(String[] contextualNamespaceDecls) {
         this.nsctxt = contextualNamespaceDecls;
+    }
+
+    /**
+     * @deprecated use {@link #setContextualNamespaceDecls(String[])}, which is the method the JAXB data binding calls
+     */
+    @Deprecated
+    public void setContextualNamespace(String[] contextualNamespaceDecls) {
+        setContextualNamespaceDecls(contextualNamespaceDecls);
     }
 
     public String[] getContextualNamespaceDecls() {
         return nsctxt;
     }
-
-
 }

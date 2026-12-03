@@ -38,6 +38,10 @@ public class ClassLoaderProxyService implements ClassLoaderService {
     @Override
     public Object createNamespaceWrapperInstance(Class<?> mcls, Map<String, String> map) {
         Class<?> cls = srv.createNamespaceWrapperClass(mcls, map);
+        if (cls == null) {
+            // no mapper for this JAXB runtime, the creator has already logged why if it is unexpected
+            return null;
+        }
         try {
             return cls.getConstructor(Map.class).newInstance(map);
         } catch (Throwable e) {
