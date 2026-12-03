@@ -121,6 +121,7 @@
         <cxf.geronimo.openapi.version>1.0.15</cxf.geronimo.openapi.version>
         <cxf.glassfish.el.version>4.0.2</cxf.glassfish.el.version>
         <cxf.glassfish.json.version>2.0.1</cxf.glassfish.json.version>
+        <cxf.eclipselink.version>5.0.2</cxf.eclipselink.version>
         <cxf.grizzly.version>5.0.3</cxf.grizzly.version>
         <cxf.hamcrest.version>3.0</cxf.hamcrest.version>
         <cxf.hazelcast.version>5.7.0</cxf.hazelcast.version>
@@ -1661,6 +1662,11 @@
                 <version>${cxf.istack.version}</version>
             </dependency>
             <dependency>
+                <groupId>org.eclipse.persistence</groupId>
+                <artifactId>org.eclipse.persistence.core</artifactId>
+                <version>${cxf.eclipselink.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>org.glassfish.jaxb</groupId>
                 <artifactId>jaxb-runtime</artifactId>
                 <version>${cxf.jaxb.runtime.version}</version>
@@ -2107,7 +2113,7 @@
                 <dependency>
                     <groupId>org.eclipse.persistence</groupId>
                     <artifactId>org.eclipse.persistence.moxy</artifactId>
-                    <version>5.0.2</version>
+                    <version>${cxf.eclipselink.version}</version>
                     <scope>provided</scope>
                     <optional>true</optional>
                 </dependency>
