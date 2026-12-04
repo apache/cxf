@@ -68,6 +68,8 @@ public class ClientImpl implements Client {
     private TLSConfiguration secConfig;
     private boolean closed;
     private final Object baseClientsLock = new Object();
+    // Guards the (re)configuration of the shared target clients and their provider factories
+    private final Object targetConfigLock = new Object();
     private Set<WebClient> baseClients =
         Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<WebClient, Boolean>()));
 
@@ -254,6 +256,17 @@ public class ClientImpl implements Client {
         @Override
         public Builder request() {
             checkClosed();
+            // Every request() (re)initializes the target client and resets the providers of its
+            // ClientProviderFactory, which is shared by all builders created from this target (and the
+            // targets derived from it). Without serialization, concurrent request() calls on the same
+            // WebTarget (e.g. several SseEventSource instances opened in parallel) modify and sort the
+            // same provider lists at once and fail with a ConcurrentModificationException.
+            synchronized (targetConfigLock) {
+                return configureRequest();
+            }
+        }
+
+        private Builder configureRequest() {
             Map<String, Object> configProps = getConfiguration().getProperties();
 
             initTargetClientIfNeeded(configProps);

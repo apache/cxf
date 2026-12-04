@@ -18,9 +18,9 @@
  */
 package org.apache.cxf.jaxrs.client;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import jakarta.ws.rs.RuntimeType;
 import jakarta.ws.rs.client.ClientRequestFilter;
@@ -37,14 +37,15 @@ import org.apache.cxf.jaxrs.provider.ProviderFactory;
 import org.apache.cxf.message.Message;
 
 public final class ClientProviderFactory extends ProviderFactory {
+    // Copy-on-write: see ProviderFactory, the lists are re-sorted on every WebTarget.request()
     private List<ProviderInfo<ClientRequestFilter>> clientRequestFilters =
-        new ArrayList<>(1);
+        new CopyOnWriteArrayList<>();
     private List<ProviderInfo<ClientResponseFilter>> clientResponseFilters =
-        new ArrayList<>(1);
+        new CopyOnWriteArrayList<>();
     private List<ProviderInfo<ResponseExceptionMapper<?>>> responseExceptionMappers =
-        new ArrayList<>(1);
+        new CopyOnWriteArrayList<>();
     private List<ProviderInfo<ContextResolver<?>>> contextResolvers =
-            new ArrayList<>();
+        new CopyOnWriteArrayList<>();
     private RxInvokerProvider<?> rxInvokerProvider;
     private ClientProviderFactory(Bus bus) {
         super(bus);

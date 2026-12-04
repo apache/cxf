@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
 
 import jakarta.ws.rs.ConstrainedTo;
@@ -170,17 +171,19 @@ public abstract class ProviderFactory {
     protected Map<NameKey, ProviderInfo<WriterInterceptor>> writerInterceptors =
         new NameKeyMap<>(true);
 
+    // Copy-on-write: the provider lists are iterated on every invocation, but a client re-applies its
+    // providers (and re-sorts these lists) on every WebTarget.request(), possibly concurrently.
     private List<ProviderInfo<MessageBodyReader<?>>> messageReaders =
-        new ArrayList<>();
+        new CopyOnWriteArrayList<>();
     private List<ProviderInfo<MessageBodyWriter<?>>> messageWriters =
-        new ArrayList<>();
+        new CopyOnWriteArrayList<>();
     private List<ProviderInfo<ContextResolver<?>>> contextResolvers =
-        new ArrayList<>();
+        new CopyOnWriteArrayList<>();
     private List<ProviderInfo<ContextProvider<?>>> contextProviders =
-        new ArrayList<>();
+        new CopyOnWriteArrayList<>();
 
     private List<ProviderInfo<ParamConverterProvider>> paramConverters =
-        new ArrayList<>(1);
+        new CopyOnWriteArrayList<>();
     private boolean paramConverterContextsAvailable;
     // List of injected providers
     private Collection<ProviderInfo<?>> injectedProviders =
@@ -676,7 +679,7 @@ public abstract class ProviderFactory {
             }
 
             if (filterContractSupported(provider, providerCls, ParamConverterProvider.class)) {
-                paramConverters.add((ProviderInfo<ParamConverterProvider>)provider);
+                addProviderToList(paramConverters, provider);
             }
         }
         sortReaders();
