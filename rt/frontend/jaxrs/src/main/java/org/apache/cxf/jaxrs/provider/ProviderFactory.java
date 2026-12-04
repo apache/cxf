@@ -707,14 +707,27 @@ public abstract class ProviderFactory {
     private <T> Map<NameKey, ProviderInfo<T>> withInterceptors(Map<NameKey, ProviderInfo<T>> interceptors,
                                                                 List<ProviderInfo<T>> newInterceptors,
                                                                 Class<?> providerCls) {
-        if (newInterceptors.isEmpty()) {
+        if (allMapped(interceptors, newInterceptors)) {
+            // the normal case on the client, which re-applies the same providers on every request()
             return interceptors;
         }
         NameKeyMap<ProviderInfo<T>> copy =
             new NameKeyMap<>((Comparator<ProviderInfo<?>>) providerComparator, true);
         copy.putAll(interceptors);
         mapInterceptorFilters(copy, newInterceptors, providerCls, true);
-        return copy.size() == interceptors.size() ? interceptors : copy;
+        return copy;
+    }
+
+    private static <T> boolean allMapped(Map<NameKey, ProviderInfo<T>> interceptors,
+                                         List<ProviderInfo<T>> newInterceptors) {
+        for (ProviderInfo<T> p : newInterceptors) {
+            for (String name : getFilterNameBindings(p)) {
+                if (!isMapped(interceptors, name, p)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private void checkParamConverterContexts() {

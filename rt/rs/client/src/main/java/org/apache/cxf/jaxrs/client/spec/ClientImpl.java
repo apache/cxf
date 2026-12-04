@@ -233,6 +233,8 @@ public class ClientImpl implements Client {
         private UriBuilder uriBuilder;
         private volatile WebClient targetClient;
         private final Object targetClientLock = new Object();
+        // Guards the configuration shared with the targets derived from this one, see request()
+        private final Object configLock;
 
 
         public WebTargetImpl(UriBuilder uriBuilder,
@@ -243,9 +245,17 @@ public class ClientImpl implements Client {
         public WebTargetImpl(UriBuilder uriBuilder,
                              Configuration config,
                              WebClient targetClient) {
+            this(uriBuilder, config, targetClient, new Object());
+        }
+
+        private WebTargetImpl(UriBuilder uriBuilder,
+                              Configuration config,
+                              WebClient targetClient,
+                              Object configLock) {
             this.configImpl = new ClientConfigurableImpl<>(this, config);
             this.uriBuilder = uriBuilder.clone();
             this.targetClient = targetClient;
+            this.configLock = configLock;
         }
 
         public WebClient getWebClient() {
@@ -261,9 +271,10 @@ public class ClientImpl implements Client {
             // Every request() resets the providers of the ClientProviderFactory and updates the
             // ClientConfiguration of the target client. Both are shared with the targets derived from this
             // one (path(), queryParam(), ...), so concurrent request() calls on them, e.g. several
-            // SseEventSource instances opened in parallel on one target, are serialized on that
-            // configuration. Targets created by separate Client.target() calls do not wait on each other.
-            synchronized (clientCfg) {
+            // SseEventSource instances opened in parallel on one target, are serialized on a lock the
+            // derived targets inherit. Targets created by separate Client.target() calls do not wait on
+            // each other.
+            synchronized (configLock) {
                 return configureRequest(client, clientCfg, configProps);
             }
         }
@@ -491,7 +502,7 @@ public class ClientImpl implements Client {
             } else {
                 newClient = null;
             }
-            return new WebTargetImpl(newBuilder, getConfiguration(), newClient);
+            return new WebTargetImpl(newBuilder, getConfiguration(), newClient, configLock);
         }
 
         @Override
