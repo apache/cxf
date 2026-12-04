@@ -22,6 +22,7 @@ import java.util.LinkedList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.ws.rs.sse.InboundSseEvent;
 import org.apache.cxf.common.util.SystemPropertyAction;
@@ -38,6 +39,9 @@ public class SseSubscription implements Subscription {
     private final AtomicLong delivered = new AtomicLong();
     private final AtomicBoolean completed = new AtomicBoolean();
     private final AtomicBoolean canceled = new AtomicBoolean();
+    private final AtomicBoolean terminated = new AtomicBoolean();
+    private final AtomicReference<Throwable> error = new AtomicReference<>();
+    private final AtomicInteger wip = new AtomicInteger();
     //CHECKSTYLE:OFF
     private final LinkedList<InboundSseEvent> buffer = new LinkedList<>();
     //CHECKSTYLE:ON
@@ -57,18 +61,9 @@ public class SseSubscription implements Subscription {
             fireError(new IllegalArgumentException("Only positive values may be requested - passed-in " + n));
             return;
         }
-        requested.addAndGet(n);
-        synchronized (buffer) {
-            synchronized (delivered) {
-                InboundSseEvent bufferedEvent;
-                while (delivered.get() < requested.get()
-                       && (bufferedEvent = buffer.pollFirst()) != null) {
-
-                    subscriber.onNext(bufferedEvent);
-                    delivered.incrementAndGet();
-                }
-            }
-        }
+        // rule 3.17: demand of Long.MAX_VALUE or more is treated as unbounded instead of overflowing
+        requested.accumulateAndGet(n, (current, add) -> current + add < 0 ? Long.MAX_VALUE : current + add);
+        drain();
     }
 
     @Override
@@ -85,28 +80,60 @@ public class SseSubscription implements Subscription {
         if (completed.get() || canceled.get()) {
             return;
         }
-        delivered.updateAndGet(l -> {
-            if (l < requested.get()) {
-                subscriber.onNext(event);
-                return l + 1;
-            } else {
-                buffer(event);
-            }
-            return l;
-        });
-
-        fireCompleteIfReady();
-    }
-
-    void fireCompleteIfReady() {
-        if (completed.get() && buffer.isEmpty()) {
-            subscriber.onComplete();
-        }
+        // Always go through the buffer: delivery happens only in drain(), which is never executed
+        // concurrently, so an event can neither be delivered twice nor overtake a buffered one.
+        buffer(event);
+        drain();
     }
 
     void fireError(Throwable t) {
-        if (completed.compareAndSet(false, true)) {
-            subscriber.onError(t);
+        if (!completed.get() && error.compareAndSet(null, t)) {
+            completed.set(true);
+            drain();
+        }
+    }
+
+    /**
+     * Delivers buffered events as long as there is outstanding demand and signals the terminal
+     * event once the stream is completed (or failed). Only one thread drains at a time; a thread
+     * that finds a drain in progress just records that there is more work, so the draining thread
+     * loops again. This also bounds the recursion of onNext -> request -> onNext.
+     */
+    private void drain() {
+        if (wip.getAndIncrement() != 0) {
+            return;
+        }
+        int missed = 1;
+        do {
+            while (!canceled.get() && error.get() == null && delivered.get() < requested.get()) {
+                final InboundSseEvent bufferedEvent;
+                synchronized (buffer) {
+                    bufferedEvent = buffer.pollFirst();
+                    if (bufferedEvent == null) {
+                        break;
+                    }
+                    // counted under the buffer lock so buffer() sees a consistent outstanding demand
+                    delivered.incrementAndGet();
+                }
+                subscriber.onNext(bufferedEvent);
+            }
+            if (completed.get() && !canceled.get()) {
+                final Throwable t = error.get();
+                if (t != null) {
+                    if (terminated.compareAndSet(false, true)) {
+                        subscriber.onError(t);
+                    }
+                } else if (isBufferEmpty() && terminated.compareAndSet(false, true)) {
+                    subscriber.onComplete();
+                }
+            }
+            missed = wip.addAndGet(-missed);
+        } while (missed != 0);
+    }
+
+    private boolean isBufferEmpty() {
+        synchronized (buffer) {
+            return buffer.isEmpty();
         }
     }
 
@@ -114,11 +141,18 @@ public class SseSubscription implements Subscription {
         bufferSize.set(newSize);
     }
 
+    /**
+     * Queues an event for {@link #drain()}. The buffer size limit only applies to events nobody
+     * has requested yet: events covered by outstanding demand are never dropped, as they would
+     * have been delivered right away without being buffered.
+     */
     private void buffer(InboundSseEvent event) {
         synchronized (buffer) {
             buffer.addLast(event);
-            if (buffer.size() > bufferSize.get()) {
-                buffer.removeFirst();
+            final long outstanding = Math.max(0L, requested.get() - delivered.get());
+            if (buffer.size() - outstanding > bufferSize.get()) {
+                // drop the oldest event nobody has requested yet, the requested ones come first in the buffer
+                buffer.remove((int) outstanding);
             }
         }
     }
@@ -129,6 +163,6 @@ public class SseSubscription implements Subscription {
 
     void complete() {
         completed.set(true);
-        fireCompleteIfReady();
+        drain();
     }
 }
