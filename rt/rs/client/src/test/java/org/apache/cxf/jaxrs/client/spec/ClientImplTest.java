@@ -55,6 +55,7 @@ import org.apache.cxf.common.logging.LogUtils;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.interceptor.Interceptor;
 import org.apache.cxf.jaxrs.client.ClientConfiguration;
+import org.apache.cxf.jaxrs.client.ClientProviderFactory;
 import org.apache.cxf.jaxrs.client.WebClient;
 import org.apache.cxf.jaxrs.client.spec.ClientImpl.WebTargetImpl;
 import org.apache.cxf.jaxrs.impl.ConfigurableImpl;
@@ -62,7 +63,9 @@ import org.apache.cxf.message.Message;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -254,8 +257,42 @@ public class ClientImplTest {
     }
 
     @Test
+    public void testRequestGetsItsOwnProviderFactory() {
+        final Client client = ClientBuilder.newClient();
+        try {
+            final WebTarget target = client.target("http://localhost:8080/bookstore")
+                .register((ClientRequestFilter) context -> { })
+                .register((ReaderInterceptor) context -> context.proceed());
+
+            final ClientProviderFactory first = providerFactory(target.request());
+            final ClientProviderFactory second = providerFactory(target.request());
+            assertNotSame(first, second);
+            // the providers are not added again by the second request()
+            assertEquals(1, first.getClientRequestFilters().size());
+            assertEquals(1, second.getClientRequestFilters().size());
+
+            // the factory of the endpoint, shared by all requests of the target, is left as it was
+            final ClientProviderFactory shared =
+                ClientProviderFactory.getInstance(WebClient.getConfig(target).getEndpoint());
+            assertNotSame(shared, first);
+            assertTrue(shared.getClientRequestFilters().isEmpty());
+
+            // a provider registered later is seen by later requests only
+            target.register((ClientRequestFilter) context -> { });
+            assertEquals(2, providerFactory(target.request()).getClientRequestFilters().size());
+            assertEquals(1, first.getClientRequestFilters().size());
+        } finally {
+            client.close();
+        }
+    }
+
+    private static ClientProviderFactory providerFactory(Invocation.Builder builder) {
+        return ((InvocationBuilderImpl)builder).getWebClient().getProviderFactory();
+    }
+
+    @Test
     public void testRequestOnSharedTargetConcurrently() {
-        // every request() re-applies the providers of the target to its shared provider factory
+        // every request() applies the providers of the target to its own copy of the provider factory
         final Client client = ClientBuilder.newClient();
         final WebTarget target = client.target("http://localhost:8080/bookstore")
             .register(new StringParamConverterProvider())

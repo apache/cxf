@@ -1261,6 +1261,7 @@ public class WebClient extends AbstractClient {
         } else {
             newClient.setConfiguration(oldClient.getConfiguration());
         }
+        newClient.setProviderFactory(oldClient.getOwnProviderFactory());
     }
 
     private static AbstractClient toAbstractClient(Object client) {
@@ -1342,8 +1343,7 @@ public class WebClient extends AbstractClient {
         if (CompletionStageRxInvoker.class.isAssignableFrom(rxCls)) {
             return (T)rx(executorService);
         }
-        ClientProviderFactory pf =
-            ClientProviderFactory.getInstance(WebClient.getConfig(this).getEndpoint());
+        ClientProviderFactory pf = getProviderFactory();
         RxInvokerProvider rxProvider = pf.getRxInvokerProvider();
         if (rxProvider != null && rxProvider.isProviderFor(rxCls)) {
             return (T)rxProvider.getRxInvoker(sync(), executorService);

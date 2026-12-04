@@ -18,9 +18,9 @@
  */
 package org.apache.cxf.jaxrs.client;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 import jakarta.ws.rs.RuntimeType;
 import jakarta.ws.rs.client.ClientRequestFilter;
@@ -34,18 +34,18 @@ import org.apache.cxf.common.util.ClassHelper;
 import org.apache.cxf.endpoint.Endpoint;
 import org.apache.cxf.jaxrs.model.ProviderInfo;
 import org.apache.cxf.jaxrs.provider.ProviderFactory;
+import org.apache.cxf.message.Exchange;
 import org.apache.cxf.message.Message;
 
 public final class ClientProviderFactory extends ProviderFactory {
-    // Copy-on-write: see ProviderFactory, the lists are re-sorted on every WebTarget.request()
     private List<ProviderInfo<ClientRequestFilter>> clientRequestFilters =
-        new CopyOnWriteArrayList<>();
+        new ArrayList<>(1);
     private List<ProviderInfo<ClientResponseFilter>> clientResponseFilters =
-        new CopyOnWriteArrayList<>();
+        new ArrayList<>(1);
     private List<ProviderInfo<ResponseExceptionMapper<?>>> responseExceptionMappers =
-        new CopyOnWriteArrayList<>();
+        new ArrayList<>(1);
     private List<ProviderInfo<ContextResolver<?>>> contextResolvers =
-        new CopyOnWriteArrayList<>();
+            new ArrayList<>();
     private RxInvokerProvider<?> rxInvokerProvider;
     private ClientProviderFactory(Bus bus) {
         super(bus);
@@ -61,7 +61,36 @@ public final class ClientProviderFactory extends ProviderFactory {
         return factory;
     }
 
+    /**
+     * Creates a factory with the providers of this one. Providers added to the copy do not change
+     * this factory, so the copy can be set up for a single request while other requests are in flight.
+     * @return the copy
+     */
+    public ClientProviderFactory copy() {
+        final ClientProviderFactory copy = new ClientProviderFactory(getBus());
+        copy.copyProvidersFrom(this);
+        copy.clientRequestFilters.addAll(clientRequestFilters);
+        copy.clientResponseFilters.addAll(clientResponseFilters);
+        copy.responseExceptionMappers.addAll(responseExceptionMappers);
+        copy.contextResolvers.addAll(contextResolvers);
+        copy.rxInvokerProvider = rxInvokerProvider;
+        return copy;
+    }
+
+    /**
+     * Binds this factory to the exchange: {@link #getInstance(Message)} returns it for the messages
+     * of the exchange instead of the factory of the endpoint.
+     * @param exchange the exchange
+     */
+    public void bindTo(Exchange exchange) {
+        exchange.put(CLIENT_FACTORY_NAME, this);
+    }
+
     public static ClientProviderFactory getInstance(Message m) {
+        final Object factory = m.getExchange().get(CLIENT_FACTORY_NAME);
+        if (factory instanceof ClientProviderFactory) {
+            return (ClientProviderFactory)factory;
+        }
         return getInstance(m.getExchange().getEndpoint());
     }
 

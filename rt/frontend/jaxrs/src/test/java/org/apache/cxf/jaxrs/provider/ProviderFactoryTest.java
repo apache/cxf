@@ -33,11 +33,6 @@ import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.xml.validation.Schema;
 
@@ -62,7 +57,6 @@ import jakarta.ws.rs.ext.MessageBodyWriter;
 import jakarta.ws.rs.ext.ParamConverter;
 import jakarta.ws.rs.ext.ParamConverterProvider;
 import jakarta.ws.rs.ext.ReaderInterceptor;
-import jakarta.ws.rs.ext.ReaderInterceptorContext;
 import jakarta.ws.rs.ext.WriterInterceptor;
 import jakarta.ws.rs.ext.WriterInterceptorContext;
 import jakarta.xml.bind.JAXBContext;
@@ -995,65 +989,6 @@ public class ProviderFactoryTest {
                                                    new Annotation[0], MediaType.APPLICATION_XML_TYPE,
                                                    message, true, null);
         assertSame(2, interceptors.size());
-    }
-
-    @Test
-    public void testReapplyingInterceptorsDoesNotAddEntries() throws Exception {
-        ReaderInterceptor ri = readerInterceptorContext -> readerInterceptorContext.proceed();
-        WriterInterceptor wi = writerInterceptorContext -> writerInterceptorContext.proceed();
-
-        ServerProviderFactory spf = ServerProviderFactory.getInstance();
-        for (int i = 0; i < 3; i++) {
-            spf.setUserProviders(Arrays.asList(ri, wi));
-        }
-        assertEquals(1, spf.readerInterceptors.size());
-        assertEquals(1, spf.writerInterceptors.size());
-    }
-
-    @Test
-    public void testInterceptorsAreReadWhileProvidersAreAdded() throws Exception {
-        final ServerProviderFactory spf = ServerProviderFactory.getInstance();
-        final Message message = prepareMessage(MediaType.APPLICATION_XML, MediaType.APPLICATION_XML);
-        final AtomicBoolean adding = new AtomicBoolean(true);
-        ReaderInterceptor first = readerInterceptorContext -> readerInterceptorContext.proceed();
-        spf.setUserProviders(Collections.singletonList(first));
-
-        final ExecutorService executor = Executors.newFixedThreadPool(4);
-        try {
-            final List<Future<?>> readers = new ArrayList<>();
-            for (int i = 0; i < 3; i++) {
-                readers.add(executor.submit(() -> {
-                    while (adding.get()) {
-                        assertNotNull(spf.createMessageBodyReaderInterceptor(Book.class, Book.class,
-                            new Annotation[0], MediaType.APPLICATION_XML_TYPE, message, false, null));
-                    }
-                    return null;
-                }));
-            }
-            executor.submit(() -> {
-                try {
-                    for (int i = 0; i < 2000; i++) {
-                        // a new instance every time (a non-capturing lambda would always be the same one)
-                        ReaderInterceptor ri = new ReaderInterceptor() {
-                            @Override
-                            public Object aroundReadFrom(ReaderInterceptorContext context) throws IOException {
-                                return context.proceed();
-                            }
-                        };
-                        spf.setUserProviders(Collections.singletonList(ri));
-                    }
-                } finally {
-                    adding.set(false);
-                }
-                return null;
-            }).get(2, TimeUnit.MINUTES);
-            for (Future<?> reader : readers) {
-                reader.get(1, TimeUnit.MINUTES);
-            }
-        } finally {
-            executor.shutdownNow();
-        }
-        assertEquals(2001, spf.readerInterceptors.size());
     }
 
     private int indexOf(List<? extends Object> providerInfos, Class<?> providerType) {

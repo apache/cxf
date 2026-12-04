@@ -36,8 +36,8 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedMap;
 import java.util.TreeMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
 
 import jakarta.ws.rs.ConstrainedTo;
@@ -166,26 +166,22 @@ public abstract class ProviderFactory {
     private static final LazyProviderClass JSONP_PROVIDER_CLASS = 
             new LazyProviderClass("org.apache.cxf.jaxrs.provider.jsrjsonp.JsrJsonpProvider");
 
-    // Copy-on-write: invocations iterate these maps while a client re-applies its providers on every
-    // WebTarget.request(), so new interceptors are added to a copy which then replaces the map
-    protected volatile Map<NameKey, ProviderInfo<ReaderInterceptor>> readerInterceptors =
+    protected Map<NameKey, ProviderInfo<ReaderInterceptor>> readerInterceptors =
         new NameKeyMap<>(true);
-    protected volatile Map<NameKey, ProviderInfo<WriterInterceptor>> writerInterceptors =
+    protected Map<NameKey, ProviderInfo<WriterInterceptor>> writerInterceptors =
         new NameKeyMap<>(true);
 
-    // Copy-on-write: the provider lists are iterated on every invocation, but a client re-applies its
-    // providers (and re-sorts these lists) on every WebTarget.request(), possibly concurrently.
     private List<ProviderInfo<MessageBodyReader<?>>> messageReaders =
-        new CopyOnWriteArrayList<>();
+        new ArrayList<>();
     private List<ProviderInfo<MessageBodyWriter<?>>> messageWriters =
-        new CopyOnWriteArrayList<>();
+        new ArrayList<>();
     private List<ProviderInfo<ContextResolver<?>>> contextResolvers =
-        new CopyOnWriteArrayList<>();
+        new ArrayList<>();
     private List<ProviderInfo<ContextProvider<?>>> contextProviders =
-        new CopyOnWriteArrayList<>();
+        new ArrayList<>();
 
     private List<ProviderInfo<ParamConverterProvider>> paramConverters =
-        new CopyOnWriteArrayList<>();
+        new ArrayList<>(1);
     private boolean paramConverterContextsAvailable;
     // List of injected providers
     private Collection<ProviderInfo<?>> injectedProviders =
@@ -206,6 +202,36 @@ public abstract class ProviderFactory {
     public Bus getBus() {
         return bus;
     }
+
+    /**
+     * Copies the providers of the given factory to this one, which must not have providers yet.
+     * The provider instances are shared, the lists and maps that hold them are not, so providers
+     * can be added to this factory without changing the given one.
+     * @param other the factory to copy the providers from
+     */
+    protected void copyProvidersFrom(ProviderFactory other) {
+        providerComparator = other.providerComparator;
+        messageReaders.addAll(other.messageReaders);
+        messageWriters.addAll(other.messageWriters);
+        contextResolvers.addAll(other.contextResolvers);
+        contextProviders.addAll(other.contextProviders);
+        paramConverters.addAll(other.paramConverters);
+        paramConverterContextsAvailable = other.paramConverterContextsAvailable;
+        injectedProviders.addAll(other.injectedProviders);
+        readerInterceptors = copyOf(other.readerInterceptors);
+        writerInterceptors = copyOf(other.writerInterceptors);
+    }
+
+    private static <T> Map<NameKey, T> copyOf(Map<NameKey, T> interceptors) {
+        if (interceptors instanceof SortedMap) {
+            // keeps the comparator, see setProviderComparator
+            return new TreeMap<>((SortedMap<NameKey, T>)interceptors);
+        }
+        final Map<NameKey, T> copy = new NameKeyMap<>(true);
+        copy.putAll(interceptors);
+        return copy;
+    }
+
     protected static ProviderCache initCache(Bus theBus) {
         Object allowProp = theBus.getProperty(PROVIDER_CACHE_ALLOWED);
         boolean allowed = allowProp == null || PropertyUtils.isTrue(allowProp);
@@ -452,8 +478,7 @@ public abstract class ProviderFactory {
                                                       parameterAnnotations,
                                                       mediaType,
                                                       m);
-        final Map<NameKey, ProviderInfo<ReaderInterceptor>> boundReaderInterceptors = readerInterceptors;
-        int size = boundReaderInterceptors.size();
+        int size = readerInterceptors.size();
         if (mr != null || size > 0) {
             ReaderInterceptor mbrReader = new ReaderInterceptorMBR(mr, getResponseMessage(m));
 
@@ -461,7 +486,7 @@ public abstract class ProviderFactory {
             if (size > 0) {
                 interceptors = new ArrayList<>(size + 1);
                 List<ProviderInfo<ReaderInterceptor>> readers =
-                    getBoundFilters(boundReaderInterceptors, names);
+                    getBoundFilters(readerInterceptors, names);
                 for (ProviderInfo<ReaderInterceptor> p : readers) {
                     injectContextValues(p, m);
                     interceptors.add(p.getProvider());
@@ -487,8 +512,7 @@ public abstract class ProviderFactory {
                                                       parameterAnnotations,
                                                       mediaType,
                                                       m);
-        final Map<NameKey, ProviderInfo<WriterInterceptor>> boundWriterInterceptors = writerInterceptors;
-        int size = boundWriterInterceptors.size();
+        int size = writerInterceptors.size();
         if (mw != null || size > 0) {
 
             @SuppressWarnings({
@@ -500,7 +524,7 @@ public abstract class ProviderFactory {
             if (size > 0) {
                 interceptors = new ArrayList<>(size + 1);
                 List<ProviderInfo<WriterInterceptor>> writers =
-                    getBoundFilters(boundWriterInterceptors, names);
+                    getBoundFilters(writerInterceptors, names);
                 for (ProviderInfo<WriterInterceptor> p : writers) {
                     injectContextValues(p, m);
                     interceptors.add(p.getProvider());
@@ -683,7 +707,7 @@ public abstract class ProviderFactory {
             }
 
             if (filterContractSupported(provider, providerCls, ParamConverterProvider.class)) {
-                addProviderToList(paramConverters, provider);
+                paramConverters.add((ProviderInfo<ParamConverterProvider>)provider);
             }
         }
         sortReaders();
@@ -691,43 +715,12 @@ public abstract class ProviderFactory {
         sortContextResolvers();
         sortParamConverterProviders();
 
-        readerInterceptors = withInterceptors(readerInterceptors, readInts, ReaderInterceptor.class);
-        writerInterceptors = withInterceptors(writerInterceptors, writeInts, WriterInterceptor.class);
+        mapInterceptorFilters(readerInterceptors, readInts, ReaderInterceptor.class, true);
+        mapInterceptorFilters(writerInterceptors, writeInts, WriterInterceptor.class, true);
 
         injectContextProxies(messageReaders, messageWriters, contextResolvers, paramConverters,
             readerInterceptors.values(), writerInterceptors.values());
         checkParamConverterContexts();
-    }
-
-    /**
-     * Returns the interceptors of the given map plus the given ones that are not mapped yet. The map
-     * itself is never modified, a copy is returned when there are new interceptors.
-     */
-    @SuppressWarnings("unchecked")
-    private <T> Map<NameKey, ProviderInfo<T>> withInterceptors(Map<NameKey, ProviderInfo<T>> interceptors,
-                                                                List<ProviderInfo<T>> newInterceptors,
-                                                                Class<?> providerCls) {
-        if (allMapped(interceptors, newInterceptors)) {
-            // the normal case on the client, which re-applies the same providers on every request()
-            return interceptors;
-        }
-        NameKeyMap<ProviderInfo<T>> copy =
-            new NameKeyMap<>((Comparator<ProviderInfo<?>>) providerComparator, true);
-        copy.putAll(interceptors);
-        mapInterceptorFilters(copy, newInterceptors, providerCls, true);
-        return copy;
-    }
-
-    private static <T> boolean allMapped(Map<NameKey, ProviderInfo<T>> interceptors,
-                                         List<ProviderInfo<T>> newInterceptors) {
-        for (ProviderInfo<T> p : newInterceptors) {
-            for (String name : getFilterNameBindings(p)) {
-                if (!isMapped(interceptors, name, p)) {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 
     private void checkParamConverterContexts() {
@@ -1195,6 +1188,13 @@ public abstract class ProviderFactory {
         boolean isClient = outM != null && MessageUtils.isRequestor(outM);
         String name = isClient ? CLIENT_FACTORY_NAME : SERVER_FACTORY_NAME;
 
+        if (isClient) {
+            // a client can have its own factory, which it puts on the exchange
+            final Object factory = m.getExchange().get(name);
+            if (factory instanceof ProviderFactory) {
+                return (ProviderFactory)factory;
+            }
+        }
         return (ProviderFactory)e.get(name);
     }
     protected static int compareClasses(Object o1, Object o2) {
@@ -1429,22 +1429,10 @@ public abstract class ProviderFactory {
             int priority = getFilterPriority(p, providerCls);
 
             for (String name : names) {
-                if (!isMapped(map, name, p)) {
-                    map.put(new NameKey(name, priority, p.getClass(), p), p);
-                }
+                map.put(new NameKey(name, priority, p.getClass(), p), p);
             }
         }
 
-    }
-
-    // NameKey uses the identity hash code, re-applying the same provider must not add another entry
-    private static <T> boolean isMapped(Map<NameKey, ProviderInfo<T>> map, String name, ProviderInfo<T> provider) {
-        for (Map.Entry<NameKey, ProviderInfo<T>> entry : map.entrySet()) {
-            if (entry.getValue().getProvider() == provider.getProvider() && entry.getKey().getName().equals(name)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     protected static Set<String> getFilterNameBindings(ProviderInfo<?> p) {

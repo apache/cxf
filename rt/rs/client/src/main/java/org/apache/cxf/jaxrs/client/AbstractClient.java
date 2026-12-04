@@ -133,6 +133,8 @@ public abstract class AbstractClient implements Client {
     private ClientState state;
     private final AtomicBoolean closed = new AtomicBoolean();
     private volatile ConfigurationReference configurationReference = new ConfigurationReference(cfg); 
+    // the provider factory of this client, if it does not use the one of the endpoint
+    private volatile ClientProviderFactory providerFactory;
 
     protected static final class ConfigurationReference {
         private final AtomicLong refCount = new AtomicLong(1);
@@ -861,7 +863,7 @@ public abstract class AbstractClient implements Client {
         if (pValue == null && pClass == null) {
             return null;
         }
-        ProviderFactory pf = ClientProviderFactory.getInstance(cfg.getEndpoint());
+        ProviderFactory pf = getProviderFactory();
         if (pf != null) {
             Message m = null;
             if (pf.isParamConverterContextsAvailable()) {
@@ -943,6 +945,28 @@ public abstract class AbstractClient implements Client {
             }
         }
         return results.toArray(new String[0]);
+    }
+
+    /**
+     * Sets a provider factory for this client. The client then uses it instead of the factory of the
+     * endpoint, which it shares with the clients that have the same configuration.
+     * @param providerFactory the provider factory, or null to use the one of the endpoint
+     */
+    public void setProviderFactory(ClientProviderFactory providerFactory) {
+        this.providerFactory = providerFactory;
+    }
+
+    /**
+     * Gets the provider factory of this client.
+     * @return the factory set for this client or, if there is none, the factory of the endpoint
+     */
+    public ClientProviderFactory getProviderFactory() {
+        final ClientProviderFactory ownProviderFactory = providerFactory;
+        return ownProviderFactory != null ? ownProviderFactory : ClientProviderFactory.getInstance(cfg.getEndpoint());
+    }
+
+    ClientProviderFactory getOwnProviderFactory() {
+        return providerFactory;
     }
 
     public ClientConfiguration getConfiguration() {
@@ -1138,6 +1162,10 @@ public abstract class AbstractClient implements Client {
         exchange.put(Bus.class, cfg.getBus());
         exchange.put(MessageObserver.class, new ClientMessageObserver(cfg));
         exchange.put(Endpoint.class, cfg.getConduitSelector().getEndpoint());
+        final ClientProviderFactory ownProviderFactory = providerFactory;
+        if (ownProviderFactory != null) {
+            ownProviderFactory.bindTo(exchange);
+        }
         exchange.put("org.apache.cxf.transport.no_io_exceptions", true);
         //REVISIT - when response handling is actually put onto the in chain, this will likely not be needed
         exchange.put(StaxInEndingInterceptor.STAX_IN_NOCLOSE, Boolean.TRUE);
