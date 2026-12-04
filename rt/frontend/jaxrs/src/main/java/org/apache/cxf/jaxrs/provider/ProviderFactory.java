@@ -218,18 +218,11 @@ public abstract class ProviderFactory {
         paramConverters.addAll(other.paramConverters);
         paramConverterContextsAvailable = other.paramConverterContextsAvailable;
         injectedProviders.addAll(other.injectedProviders);
-        readerInterceptors = copyOf(other.readerInterceptors);
-        writerInterceptors = copyOf(other.writerInterceptors);
-    }
-
-    private static <T> Map<NameKey, T> copyOf(Map<NameKey, T> interceptors) {
-        if (interceptors instanceof SortedMap) {
-            // keeps the comparator, see setProviderComparator
-            return new TreeMap<>((SortedMap<NameKey, T>)interceptors);
-        }
-        final Map<NameKey, T> copy = new NameKeyMap<>(true);
-        copy.putAll(interceptors);
-        return copy;
+        // the maps are NameKeyMaps, a copy of a sorted map keeps its comparator
+        readerInterceptors = new TreeMap<>(
+            (SortedMap<NameKey, ProviderInfo<ReaderInterceptor>>)other.readerInterceptors);
+        writerInterceptors = new TreeMap<>(
+            (SortedMap<NameKey, ProviderInfo<WriterInterceptor>>)other.writerInterceptors);
     }
 
     protected static ProviderCache initCache(Bus theBus) {

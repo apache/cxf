@@ -273,27 +273,23 @@ public class ClientImpl implements Client {
             // requests of this and the derived targets and is not meant to be changed while invocations
             // read it from other threads. Nothing changes it after the target client is created, so the
             // copy needs no lock.
-            final List<org.apache.cxf.feature.Feature> cxfFeatures = new LinkedList<>();
-            final ClientProviderFactory pf = createProviderFactory(clientCfg, cxfFeatures);
+            final ClientProviderFactory pf = createProviderFactory(clientCfg);
             // Every request() updates the ClientConfiguration of the target client, which is shared with
             // the targets derived from this one (path(), queryParam(), ...), so concurrent request() calls
             // on them, e.g. several SseEventSource instances opened in parallel on one target, are
             // serialized on a lock the derived targets inherit. Targets created by separate
             // Client.target() calls do not wait on each other.
             synchronized (configLock) {
-                return configureRequest(client, clientCfg, configProps, pf, cxfFeatures);
+                return configureRequest(client, clientCfg, configProps, pf);
             }
         }
 
-        private ClientProviderFactory createProviderFactory(ClientConfiguration clientCfg,
-                                                            List<org.apache.cxf.feature.Feature> cxfFeatures) {
+        private ClientProviderFactory createProviderFactory(ClientConfiguration clientCfg) {
             ClientProviderFactory pf = ClientProviderFactory.getInstance(clientCfg.getEndpoint()).copy();
             List<Object> providers = new LinkedList<>();
             Configuration cfg = configImpl.getConfiguration();
             for (Object p : cfg.getInstances()) {
-                if (p instanceof org.apache.cxf.feature.Feature) {
-                    cxfFeatures.add((org.apache.cxf.feature.Feature)p);
-                } else if (!(p instanceof Feature)) {
+                if (!(p instanceof org.apache.cxf.feature.Feature) && !(p instanceof Feature)) {
                     Map<Class<?>, Integer> contracts = cfg.getContracts(p.getClass());
                     if (contracts == null || contracts.isEmpty()) {
                         providers.add(p);
@@ -310,8 +306,7 @@ public class ClientImpl implements Client {
         }
 
         private Builder configureRequest(WebClient client, ClientConfiguration clientCfg,
-                                         Map<String, Object> configProps, ClientProviderFactory pf,
-                                         List<org.apache.cxf.feature.Feature> cxfFeatures) {
+                                         Map<String, Object> configProps, ClientProviderFactory pf) {
             clientCfg.getRequestContext().putAll(configProps);
             clientCfg.getRequestContext().put(Client.class.getName(), ClientImpl.this);
             clientCfg.getRequestContext().put(Configuration.class.getName(),
@@ -336,8 +331,10 @@ public class ClientImpl implements Client {
             }
             setConnectionProperties(configProps, clientCfg);
             // CXF Features
-            for (org.apache.cxf.feature.Feature cxfFeature : cxfFeatures) {
-                cxfFeature.initialize(clientCfg, clientCfg.getBus());
+            for (Object p : configImpl.getConfiguration().getInstances()) {
+                if (p instanceof org.apache.cxf.feature.Feature) {
+                    ((org.apache.cxf.feature.Feature)p).initialize(clientCfg, clientCfg.getBus());
+                }
             }
             // Start building the invocation
             final WebClient requestClient = WebClient.fromClient(client);
