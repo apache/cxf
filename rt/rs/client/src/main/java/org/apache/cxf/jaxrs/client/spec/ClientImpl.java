@@ -268,26 +268,27 @@ public class ClientImpl implements Client {
             final Map<String, Object> configProps = getConfiguration().getProperties();
             final WebClient client = initTargetClientIfNeeded(configProps);
             final ClientConfiguration clientCfg = WebClient.getConfig(client);
+            // The request gets its own copy of the ClientProviderFactory of the endpoint, with the
+            // providers of the current configuration. The factory of the endpoint is shared with all
+            // requests of this and the derived targets and is not meant to be changed while invocations
+            // read it from other threads. Nothing changes it after the target client is created, so the
+            // copy needs no lock.
+            final List<org.apache.cxf.feature.Feature> cxfFeatures = new LinkedList<>();
+            final ClientProviderFactory pf = createProviderFactory(clientCfg, cxfFeatures);
             // Every request() updates the ClientConfiguration of the target client, which is shared with
             // the targets derived from this one (path(), queryParam(), ...), so concurrent request() calls
             // on them, e.g. several SseEventSource instances opened in parallel on one target, are
             // serialized on a lock the derived targets inherit. Targets created by separate
             // Client.target() calls do not wait on each other.
             synchronized (configLock) {
-                return configureRequest(client, clientCfg, configProps);
+                return configureRequest(client, clientCfg, configProps, pf, cxfFeatures);
             }
         }
 
-        private Builder configureRequest(WebClient client, ClientConfiguration clientCfg,
-                                         Map<String, Object> configProps) {
-            // The request gets its own copy of the ClientProviderFactory of the endpoint, with the
-            // providers of the current configuration. The factory of the endpoint is shared with all
-            // requests of this and the derived targets and is not meant to be changed while invocations
-            // read it from other threads.
+        private ClientProviderFactory createProviderFactory(ClientConfiguration clientCfg,
+                                                            List<org.apache.cxf.feature.Feature> cxfFeatures) {
             ClientProviderFactory pf = ClientProviderFactory.getInstance(clientCfg.getEndpoint()).copy();
             List<Object> providers = new LinkedList<>();
-            List<org.apache.cxf.feature.Feature> cxfFeatures =
-                new LinkedList<>();
             Configuration cfg = configImpl.getConfiguration();
             for (Object p : cfg.getInstances()) {
                 if (p instanceof org.apache.cxf.feature.Feature) {
@@ -305,7 +306,12 @@ public class ClientImpl implements Client {
             }
 
             pf.setUserProviders(providers);
+            return pf;
+        }
 
+        private Builder configureRequest(WebClient client, ClientConfiguration clientCfg,
+                                         Map<String, Object> configProps, ClientProviderFactory pf,
+                                         List<org.apache.cxf.feature.Feature> cxfFeatures) {
             clientCfg.getRequestContext().putAll(configProps);
             clientCfg.getRequestContext().put(Client.class.getName(), ClientImpl.this);
             clientCfg.getRequestContext().put(Configuration.class.getName(),
