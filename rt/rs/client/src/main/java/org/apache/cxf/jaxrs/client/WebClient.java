@@ -1261,7 +1261,7 @@ public class WebClient extends AbstractClient {
         } else {
             newClient.setConfiguration(oldClient.getConfiguration());
         }
-        newClient.setProviderFactory(oldClient.getOwnProviderFactory());
+        newClient.setProviderFactory(oldClient);
     }
 
     private static AbstractClient toAbstractClient(Object client) {

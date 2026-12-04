@@ -965,8 +965,9 @@ public abstract class AbstractClient implements Client {
         return ownProviderFactory != null ? ownProviderFactory : ClientProviderFactory.getInstance(cfg.getEndpoint());
     }
 
-    ClientProviderFactory getOwnProviderFactory() {
-        return providerFactory;
+    // a copy of a client uses the provider factory that was set for the client
+    void setProviderFactory(AbstractClient client) {
+        this.providerFactory = client.providerFactory;
     }
 
     public ClientConfiguration getConfiguration() {
