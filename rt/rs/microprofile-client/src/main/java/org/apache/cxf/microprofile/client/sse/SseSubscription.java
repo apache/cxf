@@ -63,7 +63,7 @@ public class SseSubscription implements Subscription {
             return;
         }
         if (n < 1) {
-            fireError(new IllegalArgumentException("Only positive values may be requested - passed-in " + n));
+            rejectRequest(new IllegalArgumentException("Only positive values may be requested - passed-in " + n));
             return;
         }
         // rule 3.17: demand of Long.MAX_VALUE or more is treated as unbounded instead of overflowing
@@ -94,7 +94,18 @@ public class SseSubscription implements Subscription {
     }
 
     void fireError(Throwable t) {
-        // also once completed while events are still buffered: the error is signalled instead (rule 3.9)
+        // a completed stream stays completed, e.g. when closing the event stream fails after complete()
+        if (!completed.get() && error.compareAndSet(null, t)) {
+            completed.set(true);
+            drain();
+        }
+    }
+
+    /**
+     * Signals an invalid request(n). Rule 3.9 requires onError even when the stream has already
+     * completed but its terminal signal is still pending behind buffered events.
+     */
+    private void rejectRequest(Throwable t) {
         if (!terminated.get() && error.compareAndSet(null, t)) {
             completed.set(true);
             drain();
@@ -147,6 +158,11 @@ public class SseSubscription implements Subscription {
     private void signal(Runnable signal) {
         try {
             signal.run();
+        } catch (VirtualMachineError e) {
+            // OutOfMemoryError, StackOverflowError, ...: nothing sensible to recover here, but do not
+            // leave a subscription behind that looks active and can never signal again
+            cancel();
+            throw e;
         } catch (RuntimeException | Error e) {
             LOG.log(Level.WARNING, "The subscriber " + subscriber + " failed, cancelling its SSE subscription", e);
             cancel();
@@ -176,7 +192,8 @@ public class SseSubscription implements Subscription {
         synchronized (buffer) {
             buffer.addLast(event);
             final long outstanding = Math.max(0L, requested.get() - delivered.get());
-            if (buffer.size() - outstanding > bufferSize.get()) {
+            // a negative size behaves like 0, as it always did
+            if (buffer.size() - outstanding > Math.max(0, bufferSize.get())) {
                 // drop the oldest event nobody has requested yet, the requested ones come first in the buffer
                 buffer.remove((int) outstanding);
             }

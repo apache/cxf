@@ -18,6 +18,7 @@
  */
 package org.apache.cxf.microprofile.client.sse;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
@@ -40,6 +41,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 
 public class SseSubscriptionTest {
@@ -173,6 +175,57 @@ public class SseSubscriptionTest {
         sseSubscription.complete();
         assertEquals(1, mockSubscriber.receivedEvents.size());
         assertFalse(mockSubscriber.complete);
+    }
+
+    @Test
+    public void testNegativeBufferSizeBehavesLikeNoBuffer() throws Exception {
+        MockSubscriber mockSubscriber = new MockSubscriber();
+        SseSubscription sseSubscription = new SseSubscription(null, mockSubscriber);
+        sseSubscription.setBufferSize(-1);
+        sseSubscription.fireSubscribe();
+
+        sseSubscription.fireEvent(new MockInboundSseEvent(1));
+        sseSubscription.request(1);
+        sseSubscription.fireEvent(new MockInboundSseEvent(2));
+        assertEquals(1, mockSubscriber.receivedEvents.size());
+        assertEquals("2", mockSubscriber.receivedEvents.get(0).readData());
+    }
+
+    @Test
+    public void testVirtualMachineErrorCancelsTheSubscription() throws Exception {
+        MockSubscriber mockSubscriber = new MockSubscriber() {
+            @Override
+            public void onNext(InboundSseEvent t) {
+                throw new StackOverflowError();
+            }
+        };
+        SseSubscription sseSubscription = new SseSubscription(null, mockSubscriber);
+        sseSubscription.fireSubscribe();
+        sseSubscription.request(1);
+        try {
+            sseSubscription.fireEvent(new MockInboundSseEvent(1));
+            fail("StackOverflowError expected");
+        } catch (StackOverflowError expected) {
+            assertFalse(SseSubscription.isActive(sseSubscription));
+        }
+    }
+
+    @Test
+    public void testErrorAfterCompleteKeepsTheCompletedStream() throws Exception {
+        MockSubscriber mockSubscriber = new MockSubscriber();
+        SseSubscription sseSubscription = new SseSubscription(null, mockSubscriber);
+        sseSubscription.fireSubscribe();
+
+        sseSubscription.fireEvent(new MockInboundSseEvent(1));
+        sseSubscription.fireEvent(new MockInboundSseEvent(2));
+        sseSubscription.complete();
+        // e.g. closing the event stream failed after it was read completely
+        sseSubscription.fireError(new IOException("close failed"));
+        sseSubscription.request(2);
+
+        assertEquals(2, mockSubscriber.receivedEvents.size());
+        assertTrue(mockSubscriber.complete);
+        assertNull(mockSubscriber.throwable);
     }
 
     @Test
