@@ -1189,8 +1189,8 @@ public abstract class ProviderFactory {
         String name = isClient ? CLIENT_FACTORY_NAME : SERVER_FACTORY_NAME;
 
         if (isClient) {
-            // a client can have its own factory, which it puts on the exchange
-            final Object factory = m.getExchange().get(name);
+            // a client can have its own factory, which it puts on its request message
+            final Object factory = outM.get(name);
             if (factory instanceof ProviderFactory) {
                 return (ProviderFactory)factory;
             }

@@ -78,20 +78,24 @@ public final class ClientProviderFactory extends ProviderFactory {
     }
 
     /**
-     * Binds this factory to the exchange: {@link #getInstance(Message)} returns it for the messages
-     * of the exchange instead of the factory of the endpoint.
-     * @param exchange the exchange
+     * Binds this factory to the request message: {@link #getInstance(Message)} returns it for the
+     * request and for its response instead of the factory of the endpoint. The factory is bound to
+     * the message and not to the exchange, which can be reused for another request, for example on
+     * a retry.
+     * @param outMessage the request message
      */
-    public void bindTo(Exchange exchange) {
-        exchange.put(CLIENT_FACTORY_NAME, this);
+    public void bindTo(Message outMessage) {
+        outMessage.put(CLIENT_FACTORY_NAME, this);
     }
 
     public static ClientProviderFactory getInstance(Message m) {
-        final Object factory = m.getExchange().get(CLIENT_FACTORY_NAME);
+        final Exchange exchange = m.getExchange();
+        final Message outMessage = exchange.getOutMessage() != null ? exchange.getOutMessage() : m;
+        final Object factory = outMessage.get(CLIENT_FACTORY_NAME);
         if (factory instanceof ClientProviderFactory) {
             return (ClientProviderFactory)factory;
         }
-        return getInstance(m.getExchange().getEndpoint());
+        return getInstance(exchange.getEndpoint());
     }
 
     public static ClientProviderFactory getInstance(Endpoint e) {

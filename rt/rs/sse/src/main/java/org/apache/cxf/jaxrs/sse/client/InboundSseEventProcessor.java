@@ -80,7 +80,7 @@ public class InboundSseEventProcessor {
         if (response instanceof ResponseImpl) {
             message = ((ResponseImpl)response).getOutMessage();
         }
-        // the request can have its own provider factory, bound to its exchange
+        // the request can have its own provider factory, bound to its request message
         final ClientProviderFactory factory = message != null
             ? ClientProviderFactory.getInstance(message) : ClientProviderFactory.getInstance(endpoint);
         

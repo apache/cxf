@@ -1165,7 +1165,8 @@ public abstract class AbstractClient implements Client {
         exchange.put(Endpoint.class, cfg.getConduitSelector().getEndpoint());
         final ClientProviderFactory ownProviderFactory = providerFactory;
         if (ownProviderFactory != null) {
-            ownProviderFactory.bindTo(exchange);
+            // bound to the message, the exchange can be reused for another request
+            ownProviderFactory.bindTo(m);
         }
         exchange.put("org.apache.cxf.transport.no_io_exceptions", true);
         //REVISIT - when response handling is actually put onto the in chain, this will likely not be needed
