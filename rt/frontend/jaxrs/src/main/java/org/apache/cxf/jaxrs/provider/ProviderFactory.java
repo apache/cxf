@@ -166,9 +166,11 @@ public abstract class ProviderFactory {
     private static final LazyProviderClass JSONP_PROVIDER_CLASS = 
             new LazyProviderClass("org.apache.cxf.jaxrs.provider.jsrjsonp.JsrJsonpProvider");
 
-    protected Map<NameKey, ProviderInfo<ReaderInterceptor>> readerInterceptors =
+    // Copy-on-write: invocations iterate these maps while a client re-applies its providers on every
+    // WebTarget.request(), so new interceptors are added to a copy which then replaces the map
+    protected volatile Map<NameKey, ProviderInfo<ReaderInterceptor>> readerInterceptors =
         new NameKeyMap<>(true);
-    protected Map<NameKey, ProviderInfo<WriterInterceptor>> writerInterceptors =
+    protected volatile Map<NameKey, ProviderInfo<WriterInterceptor>> writerInterceptors =
         new NameKeyMap<>(true);
 
     // Copy-on-write: the provider lists are iterated on every invocation, but a client re-applies its
@@ -450,7 +452,8 @@ public abstract class ProviderFactory {
                                                       parameterAnnotations,
                                                       mediaType,
                                                       m);
-        int size = readerInterceptors.size();
+        final Map<NameKey, ProviderInfo<ReaderInterceptor>> boundReaderInterceptors = readerInterceptors;
+        int size = boundReaderInterceptors.size();
         if (mr != null || size > 0) {
             ReaderInterceptor mbrReader = new ReaderInterceptorMBR(mr, getResponseMessage(m));
 
@@ -458,7 +461,7 @@ public abstract class ProviderFactory {
             if (size > 0) {
                 interceptors = new ArrayList<>(size + 1);
                 List<ProviderInfo<ReaderInterceptor>> readers =
-                    getBoundFilters(readerInterceptors, names);
+                    getBoundFilters(boundReaderInterceptors, names);
                 for (ProviderInfo<ReaderInterceptor> p : readers) {
                     injectContextValues(p, m);
                     interceptors.add(p.getProvider());
@@ -484,7 +487,8 @@ public abstract class ProviderFactory {
                                                       parameterAnnotations,
                                                       mediaType,
                                                       m);
-        int size = writerInterceptors.size();
+        final Map<NameKey, ProviderInfo<WriterInterceptor>> boundWriterInterceptors = writerInterceptors;
+        int size = boundWriterInterceptors.size();
         if (mw != null || size > 0) {
 
             @SuppressWarnings({
@@ -496,7 +500,7 @@ public abstract class ProviderFactory {
             if (size > 0) {
                 interceptors = new ArrayList<>(size + 1);
                 List<ProviderInfo<WriterInterceptor>> writers =
-                    getBoundFilters(writerInterceptors, names);
+                    getBoundFilters(boundWriterInterceptors, names);
                 for (ProviderInfo<WriterInterceptor> p : writers) {
                     injectContextValues(p, m);
                     interceptors.add(p.getProvider());
@@ -687,12 +691,30 @@ public abstract class ProviderFactory {
         sortContextResolvers();
         sortParamConverterProviders();
 
-        mapInterceptorFilters(readerInterceptors, readInts, ReaderInterceptor.class, true);
-        mapInterceptorFilters(writerInterceptors, writeInts, WriterInterceptor.class, true);
+        readerInterceptors = withInterceptors(readerInterceptors, readInts, ReaderInterceptor.class);
+        writerInterceptors = withInterceptors(writerInterceptors, writeInts, WriterInterceptor.class);
 
         injectContextProxies(messageReaders, messageWriters, contextResolvers, paramConverters,
             readerInterceptors.values(), writerInterceptors.values());
         checkParamConverterContexts();
+    }
+
+    /**
+     * Returns the interceptors of the given map plus the given ones that are not mapped yet. The map
+     * itself is never modified, a copy is returned when there are new interceptors.
+     */
+    @SuppressWarnings("unchecked")
+    private <T> Map<NameKey, ProviderInfo<T>> withInterceptors(Map<NameKey, ProviderInfo<T>> interceptors,
+                                                                List<ProviderInfo<T>> newInterceptors,
+                                                                Class<?> providerCls) {
+        if (newInterceptors.isEmpty()) {
+            return interceptors;
+        }
+        NameKeyMap<ProviderInfo<T>> copy =
+            new NameKeyMap<>((Comparator<ProviderInfo<?>>) providerComparator, true);
+        copy.putAll(interceptors);
+        mapInterceptorFilters(copy, newInterceptors, providerCls, true);
+        return copy.size() == interceptors.size() ? interceptors : copy;
     }
 
     private void checkParamConverterContexts() {
@@ -1394,10 +1416,22 @@ public abstract class ProviderFactory {
             int priority = getFilterPriority(p, providerCls);
 
             for (String name : names) {
-                map.put(new NameKey(name, priority, p.getClass(), p), p);
+                if (!isMapped(map, name, p)) {
+                    map.put(new NameKey(name, priority, p.getClass(), p), p);
+                }
             }
         }
 
+    }
+
+    // NameKey uses the identity hash code, re-applying the same provider must not add another entry
+    private static <T> boolean isMapped(Map<NameKey, ProviderInfo<T>> map, String name, ProviderInfo<T> provider) {
+        for (Map.Entry<NameKey, ProviderInfo<T>> entry : map.entrySet()) {
+            if (entry.getValue().getProvider() == provider.getProvider() && entry.getKey().getName().equals(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     protected static Set<String> getFilterNameBindings(ProviderInfo<?> p) {

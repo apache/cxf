@@ -49,6 +49,8 @@ import jakarta.ws.rs.ext.MessageBodyReader;
 import jakarta.ws.rs.ext.MessageBodyWriter;
 import jakarta.ws.rs.ext.ParamConverter;
 import jakarta.ws.rs.ext.ParamConverterProvider;
+import jakarta.ws.rs.ext.ReaderInterceptor;
+import jakarta.ws.rs.ext.WriterInterceptor;
 import org.apache.cxf.common.logging.LogUtils;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.interceptor.Interceptor;
@@ -260,7 +262,9 @@ public class ClientImplTest {
             .register((ClientRequestFilter) context -> { })
             .register((ClientResponseFilter) (request, response) -> { })
             .register(new StringReader())
-            .register(new StringWriter());
+            .register(new StringWriter())
+            .register((ReaderInterceptor) context -> context.proceed())
+            .register((WriterInterceptor) context -> context.proceed());
 
         final int threads = 20;
         final ExecutorService executor = Executors.newFixedThreadPool(threads);

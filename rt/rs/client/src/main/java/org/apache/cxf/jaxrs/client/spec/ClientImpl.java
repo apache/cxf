@@ -68,8 +68,6 @@ public class ClientImpl implements Client {
     private TLSConfiguration secConfig;
     private boolean closed;
     private final Object baseClientsLock = new Object();
-    // Guards the (re)configuration of the shared target clients and their provider factories
-    private final Object targetConfigLock = new Object();
     private Set<WebClient> baseClients =
         Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<WebClient, Boolean>()));
 
@@ -233,7 +231,8 @@ public class ClientImpl implements Client {
     public class WebTargetImpl implements WebTarget {
         private Configurable<WebTarget> configImpl;
         private UriBuilder uriBuilder;
-        private WebClient targetClient;
+        private volatile WebClient targetClient;
+        private final Object targetClientLock = new Object();
 
 
         public WebTargetImpl(UriBuilder uriBuilder,
@@ -256,23 +255,22 @@ public class ClientImpl implements Client {
         @Override
         public Builder request() {
             checkClosed();
-            // Every request() (re)initializes the target client and resets the providers of its
-            // ClientProviderFactory, which is shared by all builders created from this target (and the
-            // targets derived from it). Without serialization, concurrent request() calls on the same
-            // WebTarget (e.g. several SseEventSource instances opened in parallel) modify and sort the
-            // same provider lists at once and fail with a ConcurrentModificationException.
-            synchronized (targetConfigLock) {
-                return configureRequest();
+            final Map<String, Object> configProps = getConfiguration().getProperties();
+            final WebClient client = initTargetClientIfNeeded(configProps);
+            final ClientConfiguration clientCfg = WebClient.getConfig(client);
+            // Every request() resets the providers of the ClientProviderFactory and updates the
+            // ClientConfiguration of the target client. Both are shared with the targets derived from this
+            // one (path(), queryParam(), ...), so concurrent request() calls on them, e.g. several
+            // SseEventSource instances opened in parallel on one target, are serialized on that
+            // configuration. Targets created by separate Client.target() calls do not wait on each other.
+            synchronized (clientCfg) {
+                return configureRequest(client, clientCfg, configProps);
             }
         }
 
-        private Builder configureRequest() {
-            Map<String, Object> configProps = getConfiguration().getProperties();
-
-            initTargetClientIfNeeded(configProps);
-
-            ClientProviderFactory pf =
-                ClientProviderFactory.getInstance(WebClient.getConfig(targetClient).getEndpoint());
+        private Builder configureRequest(WebClient client, ClientConfiguration clientCfg,
+                                         Map<String, Object> configProps) {
+            ClientProviderFactory pf = ClientProviderFactory.getInstance(clientCfg.getEndpoint());
             List<Object> providers = new LinkedList<>();
             List<org.apache.cxf.feature.Feature> cxfFeatures =
                 new LinkedList<>();
@@ -293,7 +291,6 @@ public class ClientImpl implements Client {
             }
 
             pf.setUserProviders(providers);
-            ClientConfiguration clientCfg = WebClient.getConfig(targetClient);
 
             clientCfg.getRequestContext().putAll(configProps);
             clientCfg.getRequestContext().put(Client.class.getName(), ClientImpl.this);
@@ -323,7 +320,7 @@ public class ClientImpl implements Client {
                 cxfFeature.initialize(clientCfg, clientCfg.getBus());
             }
             // Start building the invocation
-            return new InvocationBuilderImpl(WebClient.fromClient(targetClient),
+            return new InvocationBuilderImpl(WebClient.fromClient(client),
                                              getConfiguration());
         }
         private void setConnectionProperties(Map<String, Object> configProps, ClientConfiguration clientCfg) {
@@ -353,7 +350,13 @@ public class ClientImpl implements Client {
             }
         }
 
-        private void initTargetClientIfNeeded(Map<String, Object> configProps) {
+        private WebClient initTargetClientIfNeeded(Map<String, Object> configProps) {
+            synchronized (targetClientLock) {
+                return initTargetClient(configProps);
+            }
+        }
+
+        private WebClient initTargetClient(Map<String, Object> configProps) {
             URI uri = uriBuilder.build();
             if (targetClient == null) {
                 JAXRSClientFactoryBean bean = new JAXRSClientFactoryBean();
@@ -378,6 +381,7 @@ public class ClientImpl implements Client {
             } else if (!targetClient.getCurrentURI().equals(uri)) {
                 targetClient.to(uri.toString(), false);
             }
+            return targetClient;
         }
 
         @Override
