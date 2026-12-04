@@ -176,6 +176,16 @@ public class Option {
     Boolean suppressGeneratedDate;
 
     /**
+     * Uses the dependencies (direct or transitive) on the compile classpath (compile, provided and
+     * system scopes) holding a JAXB episode
+     * (<code>META-INF/sun-jaxb.episode</code>) so that XJC does not generate again the types they
+     * already provide. An episode declares the whole target namespace as already generated
+     * (<code>map="false"</code>), so no type of that namespace is generated, even those the dependency
+     * does not contain.
+     */
+    Boolean useDependenciesAsEpisodes;
+
+    /**
      * The WSDL service name to use for the generated code
      */
     String serviceName;
@@ -425,6 +435,14 @@ public class Option {
         this.suppressGeneratedDate = suppressGeneratedDate;
     }
 
+    public Boolean getUseDependenciesAsEpisodes() {
+        return useDependenciesAsEpisodes;
+    }
+
+    public void setUseDependenciesAsEpisodes(Boolean useDependenciesAsEpisodes) {
+        this.useDependenciesAsEpisodes = useDependenciesAsEpisodes;
+    }
+
     public Boolean getDefaultExcludesNamespace() {
         return defaultExcludesNamespace;
     }
@@ -496,6 +514,7 @@ public class Option {
         destination.setFaultSerialVersionUID(getFaultSerialVersionUID());
         destination.setMarkGenerated(isMarkGenerated());
         destination.setSuppressGeneratedDate(isSuppressGeneratedDate());
+        destination.setUseDependenciesAsEpisodes(getUseDependenciesAsEpisodes());
         destination.setAllowElementRefs(isAllowElementRefs());
         if (isSetWsdlLocation()) {
             destination.setWsdlLocation(getWsdlLocation());
@@ -525,6 +544,8 @@ public class Option {
             defaultOptions.faultSerialVersionUID);
         markGenerated = setIfNull(markGenerated, defaultOptions.markGenerated);
         suppressGeneratedDate = setIfNull(suppressGeneratedDate, defaultOptions.suppressGeneratedDate);
+        useDependenciesAsEpisodes = setIfNull(useDependenciesAsEpisodes,
+            defaultOptions.useDependenciesAsEpisodes);
         autoNameResolution = setIfNull(autoNameResolution, defaultOptions.autoNameResolution);
         noAddressBinding = setIfNull(noAddressBinding, defaultOptions.noAddressBinding);
         allowElementRefs = setIfNull(allowElementRefs, defaultOptions.allowElementRefs);

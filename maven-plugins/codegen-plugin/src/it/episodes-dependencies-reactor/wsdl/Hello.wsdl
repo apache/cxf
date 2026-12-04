@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions name="Hello" targetNamespace="urn:acme:app"
+    xmlns="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+    xmlns:lib="urn:acme:lib"
+    xmlns:tns="urn:acme:app">
+    <types>
+        <xsd:schema targetNamespace="urn:acme:lib" elementFormDefault="qualified">
+            <xsd:complexType name="Foo">
+                <xsd:sequence>
+                    <xsd:element name="name" type="xsd:string"/>
+                </xsd:sequence>
+            </xsd:complexType>
+        </xsd:schema>
+        <xsd:schema targetNamespace="urn:acme:app" elementFormDefault="qualified">
+            <xsd:import namespace="urn:acme:lib"/>
+            <xsd:complexType name="Bar">
+                <xsd:sequence>
+                    <xsd:element name="foo" type="lib:Foo"/>
+                </xsd:sequence>
+            </xsd:complexType>
+            <xsd:element name="hello" type="tns:Bar"/>
+            <xsd:element name="helloResponse" type="tns:Bar"/>
+        </xsd:schema>
+    </types>
+    <message name="helloRequest">
+        <part name="parameters" element="tns:hello"/>
+    </message>
+    <message name="helloResponse">
+        <part name="parameters" element="tns:helloResponse"/>
+    </message>
+    <portType name="HelloPort">
+        <operation name="hello">
+            <input message="tns:helloRequest"/>
+            <output message="tns:helloResponse"/>
+        </operation>
+    </portType>
+    <binding name="HelloBinding" type="tns:HelloPort">
+        <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+        <operation name="hello">
+            <soap:operation soapAction="hello"/>
+            <input><soap:body use="literal"/></input>
+            <output><soap:body use="literal"/></output>
+        </operation>
+    </binding>
+    <service name="HelloService">
+        <port name="HelloPort" binding="tns:HelloBinding">
+            <soap:address location="http://localhost:9000/hello"/>
+        </port>
+    </service>
+</definitions>

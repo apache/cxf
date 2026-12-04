@@ -33,6 +33,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.jar.JarFile;
 
 import org.apache.cxf.Bus;
 import org.apache.cxf.BusFactory;
@@ -55,6 +56,11 @@ import org.sonatype.plexus.build.incremental.BuildContext;
 @Mojo(name = "wsdl2java", defaultPhase = LifecyclePhase.GENERATE_SOURCES, threadSafe = true,
       requiresDependencyResolution = ResolutionScope.TEST)
 public class WSDL2JavaMojo extends AbstractCodegenMojo {
+
+    private static final String EPISODE_PATH = "META-INF/sun-jaxb.episode";
+
+    private static final Set<String> EPISODE_SCOPES =
+        Set.of(Artifact.SCOPE_COMPILE, Artifact.SCOPE_PROVIDED, Artifact.SCOPE_SYSTEM);
 
     final class MavenToolErrorListener extends ToolErrorListener {
         private final List<File> errorfiles;
@@ -477,7 +483,55 @@ public class WSDL2JavaMojo extends AbstractCodegenMojo {
         }
         mergeOptions(effectiveWsdlOptions);
         downloadRemoteWsdls(effectiveWsdlOptions);
+        addEpisodeJars(effectiveWsdlOptions);
         return effectiveWsdlOptions;
+    }
+
+    /**
+     * Gives the episode of the dependencies (direct or transitive) on the compile classpath
+     * (compile, provided, system scopes) to XJC. A jar is passed as {@code -xjc<jar>} and XJC scans it;
+     * a module directory (reactor build before package) is passed as a binding file.
+     * Only the WSDLs for which the feature is enabled (their own setting, else defaultOptions) are concerned.
+     */
+    private void addEpisodeJars(List<GenericWsdlOption> options) throws MojoExecutionException {
+        List<WsdlOption> enabled = new ArrayList<>();
+        for (GenericWsdlOption option : options) {
+            WsdlOption wsdlOption = (WsdlOption) option;
+            if (Boolean.TRUE.equals(wsdlOption.getUseDependenciesAsEpisodes())) {
+                enabled.add(wsdlOption);
+            }
+        }
+        if (enabled.isEmpty()) {
+            return;
+        }
+        for (Artifact artifact : project.getArtifacts()) {
+            File file = artifact.getFile();
+            if (!EPISODE_SCOPES.contains(artifact.getScope()) || file == null) {
+                continue;
+            }
+            
+            if (file.isDirectory()) {
+                File episode = new File(file, EPISODE_PATH);
+                if (episode.isFile()) {
+                    getLog().debug("Using JAXB episode of " + artifact.getId() + ": " + episode);
+                    enabled.forEach(wsdlOption -> wsdlOption.addBindingFile(episode));
+                }
+            } else if (hasEpisode(file)) {
+                getLog().debug("Using JAXB episode of " + artifact.getId() + ": " + file);
+                enabled.forEach(wsdlOption -> wsdlOption.getExtraargs().add("-xjc" + file.getAbsolutePath()));
+            }
+        }
+    }
+
+    private static boolean hasEpisode(File jar) throws MojoExecutionException {
+        if (!jar.isFile()) {
+            return false;
+        }
+        try (JarFile jarFile = new JarFile(jar)) {
+            return jarFile.getEntry(EPISODE_PATH) != null;
+        } catch (IOException e) {
+            throw new MojoExecutionException("Cannot read " + jar, e);
+        }
     }
 
     @Override
