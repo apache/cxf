@@ -23,13 +23,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import jakarta.ws.rs.sse.InboundSseEvent;
+import org.apache.cxf.common.logging.LogUtils;
 import org.apache.cxf.common.util.SystemPropertyAction;
 import org.reactivestreams.Subscriber;
 import org.reactivestreams.Subscription;
 
 public class SseSubscription implements Subscription {
+
+    private static final Logger LOG = LogUtils.getL7dLogger(SseSubscription.class);
 
     private static final int DEFAULT_BUFFER_SIZE = 
         SystemPropertyAction.getInteger("org.apache.cxf.microprofile.client.sse.bufferSize", 256);
@@ -69,7 +74,9 @@ public class SseSubscription implements Subscription {
     @Override
     public void cancel() {
         canceled.set(true);
-        publisher.removeSubscription(this);
+        if (publisher != null) {
+            publisher.removeSubscription(this);
+        }
     }
 
     void fireSubscribe() {
@@ -87,7 +94,8 @@ public class SseSubscription implements Subscription {
     }
 
     void fireError(Throwable t) {
-        if (!completed.get() && error.compareAndSet(null, t)) {
+        // also once completed while events are still buffered: the error is signalled instead (rule 3.9)
+        if (!terminated.get() && error.compareAndSet(null, t)) {
             completed.set(true);
             drain();
         }
@@ -115,20 +123,34 @@ public class SseSubscription implements Subscription {
                     // counted under the buffer lock so buffer() sees a consistent outstanding demand
                     delivered.incrementAndGet();
                 }
-                subscriber.onNext(bufferedEvent);
+                signal(() -> subscriber.onNext(bufferedEvent));
             }
             if (completed.get() && !canceled.get()) {
                 final Throwable t = error.get();
                 if (t != null) {
                     if (terminated.compareAndSet(false, true)) {
-                        subscriber.onError(t);
+                        signal(() -> subscriber.onError(t));
                     }
                 } else if (isBufferEmpty() && terminated.compareAndSet(false, true)) {
-                    subscriber.onComplete();
+                    signal(subscriber::onComplete);
                 }
             }
             missed = wip.addAndGet(-missed);
         } while (missed != 0);
+    }
+
+    /**
+     * Calls the subscriber. A subscriber must not throw (rule 2.13); if it does anyway, the subscription
+     * is cancelled and the problem logged instead of leaving the drain loop, which would otherwise never
+     * run again and silently stop the stream.
+     */
+    private void signal(Runnable signal) {
+        try {
+            signal.run();
+        } catch (RuntimeException | Error e) {
+            LOG.log(Level.WARNING, "The subscriber " + subscriber + " failed, cancelling its SSE subscription", e);
+            cancel();
+        }
     }
 
     private boolean isBufferEmpty() {
@@ -145,6 +167,10 @@ public class SseSubscription implements Subscription {
      * Queues an event for {@link #drain()}. The buffer size limit only applies to events nobody
      * has requested yet: events covered by outstanding demand are never dropped, as they would
      * have been delivered right away without being buffered.
+     * <p>
+     * With unbounded demand (request(Long.MAX_VALUE)) the limit therefore never applies. If the
+     * subscriber requests from its own thread, that thread drains while the reader only buffers, so
+     * a subscriber slower than the event stream lets the buffer grow; bounded demand keeps it in check.
      */
     private void buffer(InboundSseEvent event) {
         synchronized (buffer) {

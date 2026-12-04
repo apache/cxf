@@ -153,6 +153,41 @@ public class SseSubscriptionTest {
         assertTrue(mockSubscriber.complete);
     }
 
+    @Test
+    public void testThrowingSubscriberCancelsTheSubscription() throws Exception {
+        MockSubscriber mockSubscriber = new MockSubscriber() {
+            @Override
+            public void onNext(InboundSseEvent t) {
+                super.onNext(t);
+                throw new IllegalStateException("subscriber failure");
+            }
+        };
+        SseSubscription sseSubscription = new SseSubscription(null, mockSubscriber);
+        sseSubscription.fireSubscribe();
+
+        sseSubscription.request(10);
+        sseSubscription.fireEvent(new MockInboundSseEvent(1));
+        assertFalse(SseSubscription.isActive(sseSubscription));
+
+        sseSubscription.fireEvent(new MockInboundSseEvent(2));
+        sseSubscription.complete();
+        assertEquals(1, mockSubscriber.receivedEvents.size());
+        assertFalse(mockSubscriber.complete);
+    }
+
+    @Test
+    public void testNonPositiveRequestAfterCompleteWithBufferedEventsSignalsError() throws Exception {
+        MockSubscriber mockSubscriber = new MockSubscriber();
+        SseSubscription sseSubscription = new SseSubscription(null, mockSubscriber);
+        sseSubscription.fireSubscribe();
+
+        sseSubscription.fireEvent(new MockInboundSseEvent(1));
+        sseSubscription.complete();
+        sseSubscription.request(0);
+        assertTrue(mockSubscriber.throwable instanceof IllegalArgumentException);
+        assertFalse(mockSubscriber.complete);
+    }
+
     /**
      * The reader thread fires events while the subscriber requests them one by one from another thread,
      * as in the reactive streams TCK test required_createPublisher3MustProduceAStreamOfExactly3Elements.
@@ -202,7 +237,7 @@ public class SseSubscriptionTest {
                     sseSubscription.request(1);
                     assertEquals("iteration " + iteration, Integer.toString(i), received.poll(5, TimeUnit.SECONDS));
                 }
-                sseSubscription.request(1);
+                // completion needs no demand
                 assertEquals("iteration " + iteration, COMPLETE, received.poll(5, TimeUnit.SECONDS));
                 events.get(5, TimeUnit.SECONDS);
                 assertNull("iteration " + iteration, received.poll());
