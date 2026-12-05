@@ -38,12 +38,15 @@ import org.apache.cxf.rs.security.oauth2.provider.ClientRegistrationProvider;
 import org.apache.cxf.rs.security.oauth2.provider.OAuthServerJoseJwtConsumer;
 import org.apache.cxf.rs.security.oauth2.provider.OAuthServiceException;
 import org.apache.cxf.rs.security.oauth2.utils.OAuthConstants;
+import org.apache.cxf.rt.security.IdReplayCache;
 import org.apache.cxf.security.SecurityContext;
 
 public class JwtBearerAuthHandler extends OAuthServerJoseJwtConsumer implements ContainerRequestFilter {
     private ClientRegistrationProvider clientProvider;
     private FormEncodingProvider<Form> provider = new FormEncodingProvider<>(true);
     private boolean validateAudience = true;
+    private IdReplayCache<String> replayCache;
+    private boolean allowAssertionsBeyondReplayCacheTTL;
 
     public JwtBearerAuthHandler() {
     }
@@ -132,6 +135,10 @@ public class JwtBearerAuthHandler extends OAuthServerJoseJwtConsumer implements 
 
         // We must have an Audience (RFC 7523, section 3)
         JwtUtils.validateTokenClaims(jwt.getClaims(), getTtl(), getClockOffset(), isValidateAudience(), true);
+
+        // This must be the last check, so that only an otherwise valid assertion is cached
+        JwtAssertionReplayChecker.checkReplay(replayCache, allowAssertionsBeyondReplayCacheTTL, jwt.getClaims(),
+                                              getClockOffset());
     }
 
     public void setClientProvider(ClientRegistrationProvider clientProvider) {
@@ -144,5 +151,34 @@ public class JwtBearerAuthHandler extends OAuthServerJoseJwtConsumer implements 
 
     public void setValidateAudience(boolean validateAudience) {
         this.validateAudience = validateAudience;
+    }
+
+    /**
+     * Set the cache used to detect the replay of JWT bearer assertions. If it is set, an assertion must
+     * have a "jti" claim, and is rejected if the same issuer and "jti" have already been seen, until the
+     * assertion expires. It is not set by default. A TokenReplayCache, such as the JCacheTokenReplayCache
+     * of cxf-rt-rs-security-xml, can be used.
+     * @param replayCache the replay cache
+     */
+    public void setReplayCache(IdReplayCache<String> replayCache) {
+        this.replayCache = replayCache;
+    }
+
+    public IdReplayCache<String> getReplayCache() {
+        return replayCache;
+    }
+
+    /**
+     * Whether to accept an assertion that is valid for longer than the replay cache can hold its "jti"
+     * (see IdReplayCache#getMaxTTL()). Such an assertion can be replayed once its "jti" has expired from
+     * the cache, so it is rejected by default.
+     * @param allowAssertionsBeyondReplayCacheTTL whether to accept such assertions
+     */
+    public void setAllowAssertionsBeyondReplayCacheTTL(boolean allowAssertionsBeyondReplayCacheTTL) {
+        this.allowAssertionsBeyondReplayCacheTTL = allowAssertionsBeyondReplayCacheTTL;
+    }
+
+    public boolean isAllowAssertionsBeyondReplayCacheTTL() {
+        return allowAssertionsBeyondReplayCacheTTL;
     }
 }
