@@ -96,8 +96,7 @@ public class SseSubscription implements Subscription {
     void fireError(Throwable t) {
         // a completed stream stays completed, e.g. when closing the event stream fails after complete()
         if (!completed.get() && error.compareAndSet(null, t)) {
-            completed.set(true);
-            drain();
+            complete();
         }
     }
 
@@ -107,10 +106,7 @@ public class SseSubscription implements Subscription {
      */
     private void rejectRequest(Throwable t) {
         if (!terminated.get() && error.compareAndSet(null, t)) {
-if (!terminated.get() && error.compareAndSet(null, t)) {
-        complete();
-}
-            drain();
+            complete();
         }
     }
 
