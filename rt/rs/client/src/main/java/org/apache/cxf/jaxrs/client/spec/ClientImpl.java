@@ -231,7 +231,10 @@ public class ClientImpl implements Client {
     public class WebTargetImpl implements WebTarget {
         private Configurable<WebTarget> configImpl;
         private UriBuilder uriBuilder;
-        private WebClient targetClient;
+        private volatile WebClient targetClient;
+        private final Object targetClientLock = new Object();
+        // Guards the configuration shared with the targets derived from this one, see request()
+        private final Object configLock;
 
 
         public WebTargetImpl(UriBuilder uriBuilder,
@@ -242,9 +245,17 @@ public class ClientImpl implements Client {
         public WebTargetImpl(UriBuilder uriBuilder,
                              Configuration config,
                              WebClient targetClient) {
+            this(uriBuilder, config, targetClient, new Object());
+        }
+
+        private WebTargetImpl(UriBuilder uriBuilder,
+                              Configuration config,
+                              WebClient targetClient,
+                              Object configLock) {
             this.configImpl = new ClientConfigurableImpl<>(this, config);
             this.uriBuilder = uriBuilder.clone();
             this.targetClient = targetClient;
+            this.configLock = configLock;
         }
 
         public WebClient getWebClient() {
@@ -254,20 +265,31 @@ public class ClientImpl implements Client {
         @Override
         public Builder request() {
             checkClosed();
-            Map<String, Object> configProps = getConfiguration().getProperties();
+            final Map<String, Object> configProps = getConfiguration().getProperties();
+            final WebClient client = initTargetClientIfNeeded(configProps);
+            final ClientConfiguration clientCfg = WebClient.getConfig(client);
+            // The request gets its own copy of the ClientProviderFactory of the endpoint, with the
+            // providers of the current configuration. The factory of the endpoint is shared with all
+            // requests of this and the derived targets and is not meant to be changed while invocations
+            // read it from other threads. Nothing changes it after the target client is created, so the
+            // copy needs no lock.
+            final ClientProviderFactory pf = createProviderFactory(clientCfg);
+            // Every request() updates the ClientConfiguration of the target client, which is shared with
+            // the targets derived from this one (path(), queryParam(), ...), so concurrent request() calls
+            // on them, e.g. several SseEventSource instances opened in parallel on one target, are
+            // serialized on a lock the derived targets inherit. Targets created by separate
+            // Client.target() calls do not wait on each other.
+            synchronized (configLock) {
+                return configureRequest(client, clientCfg, configProps, pf);
+            }
+        }
 
-            initTargetClientIfNeeded(configProps);
-
-            ClientProviderFactory pf =
-                ClientProviderFactory.getInstance(WebClient.getConfig(targetClient).getEndpoint());
+        private ClientProviderFactory createProviderFactory(ClientConfiguration clientCfg) {
+            ClientProviderFactory pf = ClientProviderFactory.getInstance(clientCfg.getEndpoint()).copy();
             List<Object> providers = new LinkedList<>();
-            List<org.apache.cxf.feature.Feature> cxfFeatures =
-                new LinkedList<>();
             Configuration cfg = configImpl.getConfiguration();
             for (Object p : cfg.getInstances()) {
-                if (p instanceof org.apache.cxf.feature.Feature) {
-                    cxfFeatures.add((org.apache.cxf.feature.Feature)p);
-                } else if (!(p instanceof Feature)) {
+                if (!(p instanceof org.apache.cxf.feature.Feature) && !(p instanceof Feature)) {
                     Map<Class<?>, Integer> contracts = cfg.getContracts(p.getClass());
                     if (contracts == null || contracts.isEmpty()) {
                         providers.add(p);
@@ -280,8 +302,11 @@ public class ClientImpl implements Client {
             }
 
             pf.setUserProviders(providers);
-            ClientConfiguration clientCfg = WebClient.getConfig(targetClient);
+            return pf;
+        }
 
+        private Builder configureRequest(WebClient client, ClientConfiguration clientCfg,
+                                         Map<String, Object> configProps, ClientProviderFactory pf) {
             clientCfg.getRequestContext().putAll(configProps);
             clientCfg.getRequestContext().put(Client.class.getName(), ClientImpl.this);
             clientCfg.getRequestContext().put(Configuration.class.getName(),
@@ -306,12 +331,15 @@ public class ClientImpl implements Client {
             }
             setConnectionProperties(configProps, clientCfg);
             // CXF Features
-            for (org.apache.cxf.feature.Feature cxfFeature : cxfFeatures) {
-                cxfFeature.initialize(clientCfg, clientCfg.getBus());
+            for (Object p : configImpl.getConfiguration().getInstances()) {
+                if (p instanceof org.apache.cxf.feature.Feature) {
+                    ((org.apache.cxf.feature.Feature)p).initialize(clientCfg, clientCfg.getBus());
+                }
             }
             // Start building the invocation
-            return new InvocationBuilderImpl(WebClient.fromClient(targetClient),
-                                             getConfiguration());
+            final WebClient requestClient = WebClient.fromClient(client);
+            requestClient.setProviderFactory(pf);
+            return new InvocationBuilderImpl(requestClient, getConfiguration());
         }
         private void setConnectionProperties(Map<String, Object> configProps, ClientConfiguration clientCfg) {
             Long connTimeOutValue = getLongValue(configProps.get(HTTP_CONNECTION_TIMEOUT_PROP));
@@ -340,7 +368,13 @@ public class ClientImpl implements Client {
             }
         }
 
-        private void initTargetClientIfNeeded(Map<String, Object> configProps) {
+        private WebClient initTargetClientIfNeeded(Map<String, Object> configProps) {
+            synchronized (targetClientLock) {
+                return initTargetClient(configProps);
+            }
+        }
+
+        private WebClient initTargetClient(Map<String, Object> configProps) {
             URI uri = uriBuilder.build();
             if (targetClient == null) {
                 JAXRSClientFactoryBean bean = new JAXRSClientFactoryBean();
@@ -365,6 +399,7 @@ public class ClientImpl implements Client {
             } else if (!targetClient.getCurrentURI().equals(uri)) {
                 targetClient.to(uri.toString(), false);
             }
+            return targetClient;
         }
 
         @Override
@@ -474,7 +509,7 @@ public class ClientImpl implements Client {
             } else {
                 newClient = null;
             }
-            return new WebTargetImpl(newBuilder, getConfiguration(), newClient);
+            return new WebTargetImpl(newBuilder, getConfiguration(), newClient, configLock);
         }
 
         @Override

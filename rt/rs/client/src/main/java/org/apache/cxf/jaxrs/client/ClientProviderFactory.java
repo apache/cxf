@@ -34,6 +34,7 @@ import org.apache.cxf.common.util.ClassHelper;
 import org.apache.cxf.endpoint.Endpoint;
 import org.apache.cxf.jaxrs.model.ProviderInfo;
 import org.apache.cxf.jaxrs.provider.ProviderFactory;
+import org.apache.cxf.message.Exchange;
 import org.apache.cxf.message.Message;
 
 public final class ClientProviderFactory extends ProviderFactory {
@@ -60,8 +61,41 @@ public final class ClientProviderFactory extends ProviderFactory {
         return factory;
     }
 
+    /**
+     * Creates a factory with the providers of this one. Providers added to the copy do not change
+     * this factory, so the copy can be set up for a single request while other requests are in flight.
+     * @return the copy
+     */
+    public ClientProviderFactory copy() {
+        final ClientProviderFactory copy = new ClientProviderFactory(getBus());
+        copy.copyProvidersFrom(this);
+        copy.clientRequestFilters.addAll(clientRequestFilters);
+        copy.clientResponseFilters.addAll(clientResponseFilters);
+        copy.responseExceptionMappers.addAll(responseExceptionMappers);
+        copy.contextResolvers.addAll(contextResolvers);
+        copy.rxInvokerProvider = rxInvokerProvider;
+        return copy;
+    }
+
+    /**
+     * Binds this factory to the request message: {@link #getInstance(Message)} returns it for the
+     * request and for its response instead of the factory of the endpoint. The factory is bound to
+     * the message and not to the exchange, which can be reused for another request, for example on
+     * a retry.
+     * @param outMessage the request message
+     */
+    public void bindTo(Message outMessage) {
+        outMessage.put(CLIENT_FACTORY_NAME, this);
+    }
+
     public static ClientProviderFactory getInstance(Message m) {
-        return getInstance(m.getExchange().getEndpoint());
+        final Exchange exchange = m.getExchange();
+        final Message outMessage = exchange.getOutMessage() != null ? exchange.getOutMessage() : m;
+        final Object factory = outMessage.get(CLIENT_FACTORY_NAME);
+        if (factory instanceof ClientProviderFactory) {
+            return (ClientProviderFactory)factory;
+        }
+        return getInstance(exchange.getEndpoint());
     }
 
     public static ClientProviderFactory getInstance(Endpoint e) {
