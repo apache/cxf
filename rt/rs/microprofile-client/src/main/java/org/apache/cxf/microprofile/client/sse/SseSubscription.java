@@ -107,7 +107,9 @@ public class SseSubscription implements Subscription {
      */
     private void rejectRequest(Throwable t) {
         if (!terminated.get() && error.compareAndSet(null, t)) {
-            completed.set(true);
+if (!terminated.get() && error.compareAndSet(null, t)) {
+        complete();
+}
             drain();
         }
     }
