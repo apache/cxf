@@ -36,8 +36,9 @@ public class SseSubscription implements Subscription {
 
     private static final Logger LOG = LogUtils.getL7dLogger(SseSubscription.class);
 
-    private static final int DEFAULT_BUFFER_SIZE = 
-        SystemPropertyAction.getInteger("org.apache.cxf.microprofile.client.sse.bufferSize", 256);
+    // a negative size configured through the system property behaves like 0, as it always did
+    private static final int DEFAULT_BUFFER_SIZE = Math.max(0,
+        SystemPropertyAction.getInteger("org.apache.cxf.microprofile.client.sse.bufferSize", 256));
     private final SsePublisher publisher;
     private final Subscriber<? super InboundSseEvent> subscriber;
     private final AtomicLong requested = new AtomicLong();
@@ -174,6 +175,9 @@ public class SseSubscription implements Subscription {
     }
 
     void setBufferSize(int newSize) {
+        if (newSize < 0) {
+            throw new IllegalArgumentException("The buffer size must not be negative - passed-in " + newSize);
+        }
         bufferSize.set(newSize);
     }
 
@@ -190,8 +194,7 @@ public class SseSubscription implements Subscription {
         synchronized (buffer) {
             buffer.addLast(event);
             final long outstanding = Math.max(0L, requested.get() - delivered.get());
-            // a negative size behaves like 0, as it always did
-            if (buffer.size() - outstanding > Math.max(0, bufferSize.get())) {
+            if (buffer.size() - outstanding > bufferSize.get()) {
                 // drop the oldest event nobody has requested yet, the requested ones come first in the buffer
                 buffer.remove((int) outstanding);
             }

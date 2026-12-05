@@ -40,6 +40,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -178,17 +179,9 @@ public class SseSubscriptionTest {
     }
 
     @Test
-    public void testNegativeBufferSizeBehavesLikeNoBuffer() throws Exception {
-        MockSubscriber mockSubscriber = new MockSubscriber();
-        SseSubscription sseSubscription = new SseSubscription(null, mockSubscriber);
-        sseSubscription.setBufferSize(-1);
-        sseSubscription.fireSubscribe();
-
-        sseSubscription.fireEvent(new MockInboundSseEvent(1));
-        sseSubscription.request(1);
-        sseSubscription.fireEvent(new MockInboundSseEvent(2));
-        assertEquals(1, mockSubscriber.receivedEvents.size());
-        assertEquals("2", mockSubscriber.receivedEvents.get(0).readData());
+    public void testNegativeBufferSizeIsRejected() throws Exception {
+        SseSubscription sseSubscription = new SseSubscription(null, new MockSubscriber());
+        assertThrows(IllegalArgumentException.class, () -> sseSubscription.setBufferSize(-1));
     }
 
     @Test
