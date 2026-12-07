@@ -42,6 +42,7 @@ import jakarta.ws.rs.ext.MessageBodyReader;
 import jakarta.ws.rs.ext.MessageBodyWriter;
 import jakarta.ws.rs.ext.Provider;
 import org.apache.cxf.jaxrs.utils.ExceptionUtils;
+import org.apache.cxf.jaxrs.utils.HttpUtils;
 
 /**
  * Entity provider for the Java API for JSON Processing: supports {@link JsonValue} and all its sub-types
@@ -53,6 +54,9 @@ import org.apache.cxf.jaxrs.utils.ExceptionUtils;
 @Consumes({"application/json", "text/json", "application/*+json" })
 @Provider
 public class JsrJsonpProvider implements MessageBodyReader<JsonValue>, MessageBodyWriter<JsonValue> {
+    // the JSON-P implementations read up to four bytes to detect the encoding
+    private static final int ENCODING_DETECTION_BYTES = 4;
+
     @Override
     public boolean isWriteable(Class<?> type, Type genericType, Annotation[] annotations, MediaType mediaType) {
         return JsonValue.class.isAssignableFrom(type);
@@ -74,8 +78,10 @@ public class JsrJsonpProvider implements MessageBodyReader<JsonValue>, MessageBo
             throw new IOException("Initialized OutputStream should be provided");
         }
 
-        final String encoding = getEncoding(mediaType);
-        final Charset charset = encoding != null ? Charset.forName(encoding) : StandardCharsets.UTF_8;
+        final String encoding = mediaType != null
+            ? HttpUtils.getSetEncoding(mediaType, httpHeaders, StandardCharsets.UTF_8.name())
+            : StandardCharsets.UTF_8.name();
+        final Charset charset = Charset.forName(encoding);
         try (JsonWriter writer = Json.createWriterFactory(null).createWriter(entityStream, charset)) {
             writer.write(t);
         }
@@ -95,47 +101,44 @@ public class JsrJsonpProvider implements MessageBodyReader<JsonValue>, MessageBo
             throw new IOException("Initialized InputStream should be provided");
         }
 
-        final JsonValue value;
         try (JsonReader reader = createReader(entityStream, mediaType)) {
             if (JsonStructure.class.isAssignableFrom(type)) {
                 // unchanged: JsonObject and JsonArray are not checked against the requested type, the
                 // MicroProfile Rest Client for instance reads a JSON array for a Collection<JsonObject>
                 return reader.read();
             }
-            value = reader.readValue();
-        } catch (JsonException | IllegalArgumentException ex) {
+            return type.cast(reader.readValue());
+        } catch (JsonException | IllegalArgumentException | IllegalStateException | ClassCastException ex) {
             throw ExceptionUtils.toBadRequestException(ex, null);
         }
-
-        if (!type.isInstance(value)) {
-            throw ExceptionUtils.toBadRequestException(new JsonException("Unexpected JSON value of type "
-                + value.getValueType() + ", expected an instance of " + type.getName()), null);
-        }
-        return value;
     }
 
     /**
-     * Uses the charset of the media type if present. Otherwise the JSON-P implementation detects the
-     * encoding from the first bytes, which needs at least two of them: a shorter body, such as a single
-     * digit number, is read as UTF-8, the default encoding of JSON (RFC 8259).
+     * Uses the charset of the media type if present and supported. Otherwise the JSON-P implementation
+     * detects the encoding; if it cannot (a body shorter than the bytes needed for the detection, such
+     * as a single digit number), the body is read as UTF-8, the default encoding of JSON (RFC 8259).
      */
     private JsonReader createReader(InputStream entityStream, MediaType mediaType) throws IOException {
-        final String encoding = getEncoding(mediaType);
-        if (encoding != null) {
+        final String encoding = mediaType != null ? HttpUtils.getEncoding(mediaType, null) : null;
+        if (isSupported(encoding)) {
             return Json.createReaderFactory(null).createReader(entityStream, Charset.forName(encoding));
         }
 
         final InputStream in = entityStream.markSupported() ? entityStream : new BufferedInputStream(entityStream);
-        in.mark(2);
-        final int length = in.readNBytes(2).length;
-        in.reset();
-        if (length < 2) {
+        in.mark(ENCODING_DETECTION_BYTES);
+        try {
+            return Json.createReader(in);
+        } catch (final JsonException ex) {
+            in.reset();
             return Json.createReaderFactory(null).createReader(in, StandardCharsets.UTF_8);
         }
-        return Json.createReader(in);
     }
 
-    private String getEncoding(MediaType mediaType) {
-        return mediaType != null ? mediaType.getParameters().get(MediaType.CHARSET_PARAMETER) : null;
+    private boolean isSupported(String encoding) {
+        try {
+            return encoding != null && Charset.isSupported(encoding);
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 }

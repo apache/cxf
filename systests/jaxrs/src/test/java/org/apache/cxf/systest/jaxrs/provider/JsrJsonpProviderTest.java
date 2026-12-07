@@ -35,6 +35,7 @@ import org.apache.cxf.jaxrs.JAXRSServerFactoryBean;
 import org.apache.cxf.jaxrs.client.WebClient;
 import org.apache.cxf.jaxrs.lifecycle.SingletonResourceProvider;
 import org.apache.cxf.jaxrs.model.AbstractResourceInfo;
+import org.apache.cxf.jaxrs.provider.ProviderFactory;
 import org.apache.cxf.jaxrs.provider.jsrjsonp.JsrJsonpProvider;
 import org.apache.cxf.service.factory.ServiceConstructionException;
 import org.apache.cxf.testutil.common.AbstractClientServerTestBase;
@@ -62,7 +63,10 @@ public class JsrJsonpProviderTest extends AbstractClientServerTestBase {
             sf.setResourceClasses(BookJsonStore.class);
             sf.setResourceProvider(BookJsonStore.class,
                 new SingletonResourceProvider(new BookJsonStore()));
-            // relies on the default JSON-P (and JSON-B) provider registration
+            // JSON-P only: a JSON-B provider (Yasson is on the classpath) would also handle JsonValue types
+            bus.setProperty(ProviderFactory.SKIP_JAKARTA_JSON_PROVIDERS_REGISTRATION, true);
+            sf.setBus(bus);
+            sf.setProvider(new JsrJsonpProvider());
             sf.setAddress("http://localhost:" + PORT + "/");
             org.apache.cxf.endpoint.Server s = sf.create();
             try {

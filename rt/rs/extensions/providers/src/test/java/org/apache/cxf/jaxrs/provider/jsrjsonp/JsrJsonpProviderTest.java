@@ -35,10 +35,12 @@ import jakarta.json.JsonStructure;
 import jakarta.json.JsonValue;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.MessageBodyReader;
 import jakarta.ws.rs.ext.MessageBodyWriter;
 import org.apache.cxf.bus.extension.ExtensionManagerBus;
+import org.apache.cxf.jaxrs.impl.MetadataMap;
 import org.apache.cxf.jaxrs.provider.ProviderFactory;
 import org.apache.cxf.jaxrs.provider.ServerProviderFactory;
 import org.apache.cxf.jaxrs.provider.jsrjsonb.JsrJsonbProvider;
@@ -246,18 +248,6 @@ public class JsrJsonpProviderTest {
     }
 
     @Test
-    public void testReadWithUnsupportedCharset() throws Exception {
-        final MediaType mediaType = MediaType.APPLICATION_JSON_TYPE.withCharset("unknown-charset");
-        try {
-            readFrom(JsonString.class, mediaType, new ByteArrayInputStream("\"Tom\"".getBytes()));
-            fail("400 BAD REQUEST is expected");
-        } catch (WebApplicationException ex) {
-            assertThat(ex.getResponse().getStatus(),
-                equalTo(Response.Status.BAD_REQUEST.getStatusCode()));
-        }
-    }
-
-    @Test
     public void testReadJsonDecimalNumber() throws Exception {
         final JsonNumber value = read(JsonNumber.class, "-1.5e3");
         assertThat(value.doubleValue(), equalTo(-1500d));
@@ -387,6 +377,32 @@ public class JsrJsonpProviderTest {
             provider.writeTo(obj, JsonObject.class, null, null, mediaType, null, out);
             assertThat(charset, readFrom(JsonObject.class, mediaType, new ByteArrayInputStream(out.toByteArray())),
                 equalTo(obj));
+        }
+    }
+
+    @Test
+    public void testReadAndWriteWithQuotedCharset() throws Exception {
+        final MediaType mediaType = MediaType.valueOf("application/json;charset=\"ISO-8859-1\"");
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        provider.writeTo(Json.createValue("T\u00f6m"), JsonString.class, null, null, mediaType,
+            new MetadataMap<>(), out);
+        assertArrayEquals("\"T\u00f6m\"".getBytes(StandardCharsets.ISO_8859_1), out.toByteArray());
+        assertThat(readFrom(JsonString.class, mediaType, new ByteArrayInputStream(out.toByteArray())),
+            equalTo(Json.createValue("T\u00f6m")));
+    }
+
+    @Test
+    public void testReadAndWriteWithUnsupportedCharset() throws Exception {
+        for (String charset : new String[] {"unknown", "not a charset"}) {
+            final MediaType mediaType = MediaType.valueOf("application/json;charset=\"" + charset + "\"");
+            final MultivaluedMap<String, Object> headers = new MetadataMap<>();
+            final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            provider.writeTo(Json.createValue("T\u00f6m"), JsonString.class, null, null, mediaType, headers, out);
+            assertArrayEquals(charset, "\"T\u00f6m\"".getBytes(StandardCharsets.UTF_8), out.toByteArray());
+            assertThat(charset, readFrom(JsonString.class, mediaType, new ByteArrayInputStream(out.toByteArray())),
+                equalTo(Json.createValue("T\u00f6m")));
+            assertThat(charset, readFrom(JsonNumber.class, mediaType,
+                new ByteArrayInputStream("7".getBytes(StandardCharsets.UTF_8))), equalTo(Json.createValue(7)));
         }
     }
 
