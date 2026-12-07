@@ -453,7 +453,12 @@ public final class InjectionUtils {
             if (PathSegment.class.isAssignableFrom(pClass)) {
                 return pClass.cast(new PathSegmentImpl(value, decoded));
             } else if (!MessageUtils.getContextualBoolean(message, IGNORE_MATRIX_PARAMETERS)) {
-                value = new PathSegmentImpl(value, false).getPath();
+                // Strip matrix parameters only; unlike PathSegment.getPath(), keep a leading '/'
+                // which a regex template variable such as {suffix:(/.*)?} may legitimately match
+                int index = value.indexOf(';');
+                if (index != -1) {
+                    value = value.substring(0, index);
+                }
             }
         }
 
