@@ -23,7 +23,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringWriter;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 import jakarta.json.Json;
@@ -345,19 +344,24 @@ public class JsrJsonpProviderTest {
     }
 
     @Test
-    public void testReadDetectsEncodingWithoutCharset() throws Exception {
+    public void testReadDefaultsToUtf8WithoutCharset() throws Exception {
         final String json = "{\"a\":\"T\u00f6m\"}";
         final JsonObject expected = Json.createObjectBuilder().add("a", "T\u00f6m").build();
-        for (Charset charset : new Charset[] {StandardCharsets.UTF_16LE, StandardCharsets.UTF_16BE,
-            Charset.forName("UTF-32LE"), Charset.forName("UTF-32BE")}) {
-            assertThat(charset.name(), readFrom(JsonObject.class, MediaType.APPLICATION_JSON_TYPE,
-                new ByteArrayInputStream(json.getBytes(charset))), equalTo(expected));
+        for (MediaType mediaType : new MediaType[] {null, MediaType.APPLICATION_JSON_TYPE}) {
+            assertThat(readFrom(JsonObject.class, mediaType,
+                new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))), equalTo(expected));
         }
-        // byte order marks
-        assertThat(readFrom(JsonObject.class, null, new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_16))),
-            equalTo(expected));
-        assertThat(readFrom(JsonObject.class, null, withPrefix(new byte[] {(byte)0xFF, (byte)0xFE}, json,
-            StandardCharsets.UTF_16LE)), equalTo(expected));
+    }
+
+    @Test
+    public void testReadDoesNotDetectEncodingWithoutCharset() throws Exception {
+        final byte[] body = "{\"a\":\"T\u00f6m\"}".getBytes(StandardCharsets.UTF_16LE);
+        try {
+            readFrom(JsonObject.class, MediaType.APPLICATION_JSON_TYPE, new ByteArrayInputStream(body));
+            fail("400 expected");
+        } catch (WebApplicationException ex) {
+            assertThat(ex.getResponse().getStatus(), equalTo(Response.Status.BAD_REQUEST.getStatusCode()));
+        }
     }
 
     @Test
@@ -426,14 +430,6 @@ public class JsrJsonpProviderTest {
             assertThat(factory.createMessageBodyWriter(Person.class, Person.class, null, mediaType,
                 new MessageImpl()), instanceOf(JsrJsonbProvider.class));
         }
-    }
-
-    private InputStream withPrefix(byte[] prefix, String json, Charset charset) {
-        final byte[] body = json.getBytes(charset);
-        final byte[] bytes = new byte[prefix.length + body.length];
-        System.arraycopy(prefix, 0, bytes, 0, prefix.length);
-        System.arraycopy(body, 0, bytes, prefix.length, body.length);
-        return new ByteArrayInputStream(bytes);
     }
 
     private <T extends JsonValue> T read(Class<T> type, String json) throws IOException {

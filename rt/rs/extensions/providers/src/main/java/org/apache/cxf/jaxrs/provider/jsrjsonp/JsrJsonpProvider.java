@@ -18,7 +18,6 @@
  */
 package org.apache.cxf.jaxrs.provider.jsrjsonp;
 
-import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -54,9 +53,6 @@ import org.apache.cxf.jaxrs.utils.HttpUtils;
 @Consumes({"application/json", "text/json", "application/*+json" })
 @Provider
 public class JsrJsonpProvider implements MessageBodyReader<JsonValue>, MessageBodyWriter<JsonValue> {
-    // the JSON-P implementations read up to four bytes to detect the encoding
-    private static final int ENCODING_DETECTION_BYTES = 4;
-
     @Override
     public boolean isWriteable(Class<?> type, Type genericType, Annotation[] annotations, MediaType mediaType) {
         return JsonValue.class.isAssignableFrom(type);
@@ -114,24 +110,14 @@ public class JsrJsonpProvider implements MessageBodyReader<JsonValue>, MessageBo
     }
 
     /**
-     * Uses the charset of the media type if present and supported. Otherwise the JSON-P implementation
-     * detects the encoding; if it cannot (a body shorter than the bytes needed for the detection, such
-     * as a single digit number), the body is read as UTF-8, the default encoding of JSON (RFC 8259).
+     * Uses the charset of the media type if present and supported, UTF-8 otherwise: it is the default
+     * encoding of JSON (RFC 8259) and what {@link #writeTo} falls back to as well. The encoding is not
+     * detected from the body.
      */
-    private JsonReader createReader(InputStream entityStream, MediaType mediaType) throws IOException {
-        final String encoding = mediaType != null ? HttpUtils.getEncoding(mediaType, null) : null;
-        if (isSupported(encoding)) {
-            return Json.createReaderFactory(null).createReader(entityStream, Charset.forName(encoding));
-        }
-
-        final InputStream in = entityStream.markSupported() ? entityStream : new BufferedInputStream(entityStream);
-        in.mark(ENCODING_DETECTION_BYTES);
-        try {
-            return Json.createReader(in);
-        } catch (final JsonException ex) {
-            in.reset();
-            return Json.createReaderFactory(null).createReader(in, StandardCharsets.UTF_8);
-        }
+    private JsonReader createReader(InputStream entityStream, MediaType mediaType) {
+        final String encoding = HttpUtils.getEncoding(mediaType, null);
+        final Charset charset = isSupported(encoding) ? Charset.forName(encoding) : StandardCharsets.UTF_8;
+        return Json.createReaderFactory(null).createReader(entityStream, charset);
     }
 
     private boolean isSupported(String encoding) {
