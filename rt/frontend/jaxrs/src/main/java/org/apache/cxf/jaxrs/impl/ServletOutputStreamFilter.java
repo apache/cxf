@@ -54,14 +54,29 @@ public class ServletOutputStreamFilter extends ServletOutputStream {
         os.write(b, off, len);
     }
 
+    @Override
+    public void flush() throws IOException {
+        // flushing commits the servlet response, so the JAX-RS runtime must not write it again
+        setComittedStatus();
+        os.flush();
+    }
+
+    @Override
+    public void close() throws IOException {
+        setComittedStatus();
+        os.close();
+    }
+
     private void setComittedStatus() {
         m.getExchange().put(AbstractHTTPDestination.RESPONSE_COMMITED, Boolean.TRUE);
     }
 
     //Servlet 3.1 additions
+    @Override
     public boolean isReady() {
         return os.isReady();
     }
+    @Override
     public void setWriteListener(WriteListener writeListener) {
         os.setWriteListener(writeListener);
     }
