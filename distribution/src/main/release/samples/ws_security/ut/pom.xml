@@ -73,6 +73,13 @@
                                 </goals>
                                 <configuration>
                                     <mainClass>demo.wssec.server.Server</mainClass>
+                                    <systemProperties>
+                                        <!-- The client uses a decoupled WS-Addressing ReplyTo endpoint, which must be explicitly enabled on the server -->
+                                        <systemProperty>
+                                            <key>org.apache.cxf.ws.addressing.decoupled.enabled</key>
+                                            <value>true</value>
+                                        </systemProperty>
+                                    </systemProperties>
                                 </configuration>
                             </execution>
                         </executions>
@@ -96,6 +103,13 @@
                                 </goals>
                                 <configuration>
                                     <mainClass>demo.wssec.server.StaxServer</mainClass>
+                                    <systemProperties>
+                                        <!-- The client uses a decoupled WS-Addressing ReplyTo endpoint, which must be explicitly enabled on the server -->
+                                        <systemProperty>
+                                            <key>org.apache.cxf.ws.addressing.decoupled.enabled</key>
+                                            <value>true</value>
+                                        </systemProperty>
+                                    </systemProperties>
                                 </configuration>
                             </execution>
                         </executions>
