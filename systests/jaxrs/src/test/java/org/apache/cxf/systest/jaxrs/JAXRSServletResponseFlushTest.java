@@ -55,7 +55,7 @@ import static org.junit.Assert.fail;
  * must reach the client before the resource method returns.
  */
 public class JAXRSServletResponseFlushTest extends AbstractClientServerTestBase {
-    public static final String PORT = allocatePort(Server.class);
+    public static final String PORT = allocatePort(JAXRSServletResponseFlushTest.class);
 
     // the server runs in process, so the resource and the test share this latch;
     // it is recreated per test so that a surefire rerun does not pass on a released latch
