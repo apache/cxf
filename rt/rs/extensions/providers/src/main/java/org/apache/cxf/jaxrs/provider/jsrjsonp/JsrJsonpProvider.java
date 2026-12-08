@@ -23,13 +23,14 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 
 import jakarta.json.Json;
-import jakarta.json.JsonArray;
 import jakarta.json.JsonException;
-import jakarta.json.JsonObject;
 import jakarta.json.JsonReader;
 import jakarta.json.JsonStructure;
+import jakarta.json.JsonValue;
 import jakarta.json.JsonWriter;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.Produces;
@@ -40,27 +41,32 @@ import jakarta.ws.rs.ext.MessageBodyReader;
 import jakarta.ws.rs.ext.MessageBodyWriter;
 import jakarta.ws.rs.ext.Provider;
 import org.apache.cxf.jaxrs.utils.ExceptionUtils;
+import org.apache.cxf.jaxrs.utils.HttpUtils;
 
-@Produces({"application/json", "application/*+json" })
-@Consumes({"application/json", "application/*+json" })
+/**
+ * Entity provider for the Java API for JSON Processing: supports {@link JsonValue} and all its sub-types
+ * ({@link jakarta.json.JsonStructure}, {@link jakarta.json.JsonObject}, {@link jakarta.json.JsonArray},
+ * {@link jakarta.json.JsonString}, {@link jakarta.json.JsonNumber} as well as the {@link JsonValue#TRUE},
+ * {@link JsonValue#FALSE} and {@link JsonValue#NULL} literals).
+ */
+@Produces({"application/json", "text/json", "application/*+json" })
+@Consumes({"application/json", "text/json", "application/*+json" })
 @Provider
-public class JsrJsonpProvider implements MessageBodyReader<JsonStructure>, MessageBodyWriter<JsonStructure> {
+public class JsrJsonpProvider implements MessageBodyReader<JsonValue>, MessageBodyWriter<JsonValue> {
     @Override
     public boolean isWriteable(Class<?> type, Type genericType, Annotation[] annotations, MediaType mediaType) {
-        return JsonStructure.class.isAssignableFrom(type)
-                || JsonObject.class.isAssignableFrom(type)
-                || JsonArray.class.isAssignableFrom(type);
+        return JsonValue.class.isAssignableFrom(type);
     }
 
     @Override
-    public long getSize(JsonStructure t, Class<?> type, Type genericType, Annotation[] annotations,
+    public long getSize(JsonValue t, Class<?> type, Type genericType, Annotation[] annotations,
         MediaType mediaType) {
 
         return -1;
     }
 
     @Override
-    public void writeTo(JsonStructure t, Class<?> type, Type genericType, Annotation[] annotations,
+    public void writeTo(JsonValue t, Class<?> type, Type genericType, Annotation[] annotations,
         MediaType mediaType, MultivaluedMap<String, Object> httpHeaders, OutputStream entityStream)
         throws IOException, WebApplicationException {
 
@@ -68,20 +74,22 @@ public class JsrJsonpProvider implements MessageBodyReader<JsonStructure>, Messa
             throw new IOException("Initialized OutputStream should be provided");
         }
 
-        try (JsonWriter writer = Json.createWriter(entityStream)) {
+        final String encoding = mediaType != null
+            ? HttpUtils.getSetEncoding(mediaType, httpHeaders, StandardCharsets.UTF_8.name())
+            : StandardCharsets.UTF_8.name();
+        final Charset charset = Charset.forName(encoding);
+        try (JsonWriter writer = Json.createWriterFactory(null).createWriter(entityStream, charset)) {
             writer.write(t);
         }
     }
 
     @Override
     public boolean isReadable(Class<?> type, Type genericType, Annotation[] annotations, MediaType mediaType) {
-        return JsonStructure.class.isAssignableFrom(type)
-                || JsonObject.class.isAssignableFrom(type)
-                || JsonArray.class.isAssignableFrom(type);
+        return JsonValue.class.isAssignableFrom(type);
     }
 
     @Override
-    public JsonStructure readFrom(Class<JsonStructure> type, Type genericType, Annotation[] annotations,
+    public JsonValue readFrom(Class<JsonValue> type, Type genericType, Annotation[] annotations,
         MediaType mediaType, MultivaluedMap<String, String> httpHeaders, InputStream entityStream)
         throws IOException, WebApplicationException {
 
@@ -89,10 +97,34 @@ public class JsrJsonpProvider implements MessageBodyReader<JsonStructure>, Messa
             throw new IOException("Initialized InputStream should be provided");
         }
 
-        try (JsonReader reader = Json.createReader(entityStream)) {
-            return reader.read();
-        } catch (JsonException ex) {
+        try (JsonReader reader = createReader(entityStream, mediaType)) {
+            if (JsonStructure.class.isAssignableFrom(type)) {
+                // unchanged: JsonObject and JsonArray are not checked against the requested type, the
+                // MicroProfile Rest Client for instance reads a JSON array for a Collection<JsonObject>
+                return reader.read();
+            }
+            return type.cast(reader.readValue());
+        } catch (JsonException | IllegalArgumentException | IllegalStateException | ClassCastException ex) {
             throw ExceptionUtils.toBadRequestException(ex, null);
+        }
+    }
+
+    /**
+     * Uses the charset of the media type if present and supported, UTF-8 otherwise: it is the default
+     * encoding of JSON (RFC 8259) and what {@link #writeTo} falls back to as well. The encoding is not
+     * detected from the body.
+     */
+    private JsonReader createReader(InputStream entityStream, MediaType mediaType) {
+        final String encoding = HttpUtils.getEncoding(mediaType, null);
+        final Charset charset = isSupported(encoding) ? Charset.forName(encoding) : StandardCharsets.UTF_8;
+        return Json.createReaderFactory(null).createReader(entityStream, charset);
+    }
+
+    private boolean isSupported(String encoding) {
+        try {
+            return encoding != null && Charset.isSupported(encoding);
+        } catch (IllegalArgumentException ex) {
+            return false;
         }
     }
 }

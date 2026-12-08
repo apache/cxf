@@ -25,8 +25,11 @@ import java.util.Map;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonArrayBuilder;
+import jakarta.json.JsonNumber;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
+import jakarta.json.JsonString;
+import jakarta.json.JsonValue;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -67,6 +70,50 @@ public class BookJsonStore {
         }
 
         return builder.build();
+    }
+
+    @GET
+    @Path("/books/{bookId}/name")
+    @Produces(MediaType.APPLICATION_JSON)
+    public JsonString getBookName(@PathParam("bookId") Long id) {
+        final Book book = books.get(id);
+
+        if (book == null) {
+            return null;
+        }
+
+        return Json.createValue(book.getName());
+    }
+
+    @GET
+    @Path("/books/count")
+    @Produces(MediaType.APPLICATION_JSON)
+    public JsonNumber getBookCount() {
+        return Json.createValue(books.size());
+    }
+
+    @POST
+    @Path("/echo/string")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public JsonString echoString(JsonString value) {
+        return Json.createValue("Hello, " + value.getString());
+    }
+
+    @POST
+    @Path("/echo/number")
+    @Consumes({MediaType.APPLICATION_JSON, "text/json" })
+    @Produces({MediaType.APPLICATION_JSON, "text/json" })
+    public JsonNumber echoNumber(JsonNumber value) {
+        return Json.createValue(value.longValue() + 1);
+    }
+
+    @POST
+    @Path("/echo/value")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public JsonValue echoValue(JsonValue value) {
+        return value;
     }
 
     @POST
