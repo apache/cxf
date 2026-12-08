@@ -257,7 +257,6 @@ public class XMLStreamDataWriter implements DataWriter<XMLStreamWriter> {
         }
         
         private boolean findIncludeNode(Node checkNode, String mtomElement) {
-            boolean ret = false;
             NodeList nList = checkNode.getChildNodes();
             for (int i = 0; i < nList.getLength(); i++) {
                 Node nNode = nList.item(i);
@@ -272,11 +271,11 @@ public class XMLStreamDataWriter implements DataWriter<XMLStreamWriter> {
                             return true;
                         }
                     }
-                } else {
-                    ret = findIncludeNode(nNode, mtomElement);
+                } else if (findIncludeNode(nNode, mtomElement)) {
+                    return true;
                 }
             }
-            return ret;
+            return false;
         }
     }
 
