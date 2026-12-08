@@ -23,7 +23,10 @@ import java.util.Arrays;
 
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
+import jakarta.json.JsonNumber;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonString;
+import jakarta.json.JsonValue;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
@@ -32,6 +35,7 @@ import org.apache.cxf.jaxrs.JAXRSServerFactoryBean;
 import org.apache.cxf.jaxrs.client.WebClient;
 import org.apache.cxf.jaxrs.lifecycle.SingletonResourceProvider;
 import org.apache.cxf.jaxrs.model.AbstractResourceInfo;
+import org.apache.cxf.jaxrs.provider.ProviderFactory;
 import org.apache.cxf.jaxrs.provider.jsrjsonp.JsrJsonpProvider;
 import org.apache.cxf.service.factory.ServiceConstructionException;
 import org.apache.cxf.testutil.common.AbstractClientServerTestBase;
@@ -59,6 +63,9 @@ public class JsrJsonpProviderTest extends AbstractClientServerTestBase {
             sf.setResourceClasses(BookJsonStore.class);
             sf.setResourceProvider(BookJsonStore.class,
                 new SingletonResourceProvider(new BookJsonStore()));
+            // JSON-P only: a JSON-B provider (Yasson is on the classpath) would also handle JsonValue types
+            bus.setProperty(ProviderFactory.SKIP_JAKARTA_JSON_PROVIDERS_REGISTRATION, true);
+            sf.setBus(bus);
             sf.setProvider(new JsrJsonpProvider());
             sf.setAddress("http://localhost:" + PORT + "/");
             org.apache.cxf.endpoint.Server s = sf.create();
@@ -198,6 +205,79 @@ public class JsrJsonpProviderTest extends AbstractClientServerTestBase {
             .header("Content-Type", MediaType.APPLICATION_JSON)
             .post("blabla");
         assertEquals(Status.BAD_REQUEST.getStatusCode(), r.getStatus());
+    }
+
+    @Test
+    public void testGetJsonString() {
+        testPostSimpleJsonObject();
+
+        final Response r = createWebClient("/bookstore/books/1/name").get();
+        assertEquals(Status.OK.getStatusCode(), r.getStatus());
+        assertThat(r.readEntity(JsonString.class).getString(), equalTo("Book 1"));
+    }
+
+    @Test
+    public void testGetJsonNumber() {
+        testPostSimpleJsonObject();
+
+        final Response r = createWebClient("/bookstore/books/count").get();
+        assertEquals(Status.OK.getStatusCode(), r.getStatus());
+        assertThat(r.readEntity(JsonNumber.class).intValue(), equalTo(1));
+    }
+
+    @Test
+    public void testPostJsonString() {
+        final JsonString value = createWebClient("/bookstore/echo/string")
+            .type(MediaType.APPLICATION_JSON)
+            .post(Json.createValue("Book 1"), JsonString.class);
+        assertThat(value.getString(), equalTo("Hello, Book 1"));
+    }
+
+    @Test
+    public void testPostJsonNumber() {
+        final JsonNumber value = createWebClient("/bookstore/echo/number")
+            .type(MediaType.APPLICATION_JSON)
+            .post(Json.createValue(41), JsonNumber.class);
+        assertThat(value.intValue(), equalTo(42));
+    }
+
+    @Test
+    public void testPostJsonLiterals() {
+        for (JsonValue literal : Arrays.asList(JsonValue.TRUE, JsonValue.FALSE, JsonValue.NULL)) {
+            final JsonValue value = createWebClient("/bookstore/echo/value")
+                .type(MediaType.APPLICATION_JSON)
+                .post(literal, JsonValue.class);
+            assertThat(value, equalTo(literal));
+        }
+    }
+
+    @Test
+    public void testPostMismatchedJsonValue() {
+        final Response r = createWebClient("/bookstore/echo/string")
+            .type(MediaType.APPLICATION_JSON)
+            .post("42");
+        assertEquals(Status.BAD_REQUEST.getStatusCode(), r.getStatus());
+    }
+
+    @Test
+    public void testJsonValuesWithDefaultClientProviders() {
+        final JsonString string = WebClient.create("http://localhost:" + PORT + "/bookstore/echo/string")
+            .type(MediaType.APPLICATION_JSON)
+            .accept(MediaType.APPLICATION_JSON)
+            .post(Json.createValue("Book 1"), JsonString.class);
+        assertThat(string.getString(), equalTo("Hello, Book 1"));
+
+        final JsonNumber number = WebClient.create("http://localhost:" + PORT + "/bookstore/echo/number")
+            .type("text/json")
+            .accept("text/json")
+            .post(Json.createValue(41), JsonNumber.class);
+        assertThat(number.intValue(), equalTo(42));
+
+        final JsonValue value = WebClient.create("http://localhost:" + PORT + "/bookstore/echo/value")
+            .type(MediaType.APPLICATION_JSON)
+            .accept(MediaType.APPLICATION_JSON)
+            .post(JsonValue.NULL, JsonValue.class);
+        assertThat(value, equalTo(JsonValue.NULL));
     }
 
     private static WebClient createWebClient(final String url) {
