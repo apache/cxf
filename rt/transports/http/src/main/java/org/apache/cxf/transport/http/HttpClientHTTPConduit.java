@@ -695,18 +695,26 @@ public class HttpClientHTTPConduit extends URLConnectionHTTPConduit {
                 publisher = null;
             }
         }
-        synchronized boolean canWrite() throws IOException {
-            return stream.isConnectionAttemptCompleted(csPolicy, this);
+        synchronized boolean canWrite(HttpClientWrappedOutputStream s, HTTPClientPolicy cp)
+            throws IOException {
+            return s.isConnectionAttemptCompleted(cp, this);
+        }
+        private boolean isWritable() throws IOException {
+            // close() may be called concurrently (e.g. by the HttpClient on failure) and sets
+            // stream and csPolicy to null, so read each field only once
+            final HttpClientWrappedOutputStream s = stream;
+            final HTTPClientPolicy cp = csPolicy;
+            return s != null && (s.connectionComplete || cp != null && canWrite(s, cp));
         }
         @Override
         public void write(int b) throws IOException {
-            if (stream != null && (stream.connectionComplete || canWrite())) {
+            if (isWritable()) {
                 super.write(b);
             }
         }
         @Override
         public void write(byte[] b, int off, int len) throws IOException {
-            if (stream != null && (stream.connectionComplete || canWrite())) {
+            if (isWritable()) {
                 super.write(b, off, len);
             }
         }
@@ -804,7 +812,9 @@ public class HttpClientHTTPConduit extends URLConnectionHTTPConduit {
         }
 
         @Override
-        public long contentLength() {
+        public synchronized long contentLength() {
+            // Called by the HttpClient on its own thread, while close() and subscribe()
+            // may set the stream to null under this lock (CXF-9267, CXF-9115)
             if (stream != null) {
                 contentLen = stream.contentLen;
             }

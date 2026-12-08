@@ -29,7 +29,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Flow;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.cxf.transport.http.HttpClientHTTPConduit.HttpClientBodyPublisher;
 import org.apache.cxf.transport.http.HttpClientHTTPConduit.HttpClientPipedOutputStream;
@@ -216,6 +218,50 @@ public class HttpClientBodyPublisherTest {
         streams.publisher.close();
 
         assertEquals(REQUEST_SIZE, streams.publisher.contentLength());
+    }
+
+    /**
+     * The HttpClient calls contentLength() on its own thread while the caller may close() the
+     * publisher concurrently: contentLength() must never fail with a NullPointerException.
+     */
+    @Test
+    public void testContentLengthConcurrentWithClose() throws Exception {
+        final int rounds = 20_000;
+        HttpClientWrappedOutputStream wrappedOutputStream = mock(HttpClientWrappedOutputStream.class);
+        wrappedOutputStream.contentLen = REQUEST_SIZE;
+
+        HttpClientBodyPublisher[] publishers = new HttpClientBodyPublisher[rounds];
+        for (int i = 0; i < rounds; i++) {
+            publishers[i] = new HttpClientBodyPublisher(wrappedOutputStream, null);
+        }
+
+        AtomicInteger arrived = new AtomicInteger();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> closer = executor.submit(() -> {
+                for (int i = 0; i < rounds; i++) {
+                    rendezvous(arrived, i);
+                    publishers[i].close();
+                }
+            });
+            Future<?> reader = executor.submit(() -> {
+                for (int i = 0; i < rounds; i++) {
+                    rendezvous(arrived, i);
+                    assertEquals(REQUEST_SIZE, publishers[i].contentLength());
+                }
+            });
+            closer.get(30, TimeUnit.SECONDS);
+            reader.get(30, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private static void rendezvous(AtomicInteger arrived, int round) {
+        arrived.incrementAndGet();
+        while (arrived.get() < 2 * (round + 1)) {
+            Thread.onSpinWait();
+        }
     }
 
     private static TestPubPipeWrap streams(int contentLen) throws Exception {
