@@ -36,7 +36,6 @@ import javax.xml.validation.Validator;
 import org.w3c.dom.Document;
 import org.w3c.dom.DocumentFragment;
 import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
 
 import org.xml.sax.ErrorHandler;
 import org.xml.sax.SAXException;
@@ -78,7 +77,7 @@ public class XMLStreamDataWriter implements DataWriter<XMLStreamWriter> {
                     DOMSource domSource = new DOMSource(StaxUtils.read(is));
                     Validator schemaValidator = schema.newValidator();
                     schemaValidator.setErrorHandler(
-                        new MtomValidationErrorHandler(schemaValidator.getErrorHandler(), domSource.getNode()));
+                        new MtomValidationErrorHandler(schemaValidator));
                     schemaValidator.validate(domSource);
                     StaxUtils.copy(domSource, writer);
                 } else {
@@ -93,7 +92,7 @@ public class XMLStreamDataWriter implements DataWriter<XMLStreamWriter> {
                 if (schema != null) {
                     Validator schemaValidator = schema.newValidator();
                     schemaValidator.setErrorHandler(
-                        new MtomValidationErrorHandler(schemaValidator.getErrorHandler(), (Node)obj));
+                        new MtomValidationErrorHandler(schemaValidator));
                     schemaValidator.validate(new DOMSource((Node)obj));
                 }
                 Node nd = (Node)obj;
@@ -107,7 +106,7 @@ public class XMLStreamDataWriter implements DataWriter<XMLStreamWriter> {
                     }
                     Validator schemaValidator = schema.newValidator();
                     schemaValidator.setErrorHandler(
-                        new MtomValidationErrorHandler(schemaValidator.getErrorHandler(), ((DOMSource)s).getNode()));
+                        new MtomValidationErrorHandler(schemaValidator));
                     schemaValidator.validate(s);
                 }
                 if (s instanceof DOMSource
@@ -195,41 +194,43 @@ public class XMLStreamDataWriter implements DataWriter<XMLStreamWriter> {
     public void setProperty(String key, Object value) {
     }
     
-    private static class MtomValidationErrorHandler implements ErrorHandler {
-        private ErrorHandler origErrorHandler;
-        private Node node;
-        
-        MtomValidationErrorHandler(ErrorHandler origErrorHandler, Node node) {
-            this.origErrorHandler = origErrorHandler;
-            this.node = node;
+    /**
+     * An MTOM attachment is an xop:Include child of an element whose schema type has simple content,
+     * which a schema validator reports as an error. Ignore that error, but only for the element that
+     * failed validation and only when its sole content is the xop:Include.
+     */
+    private static final class MtomValidationErrorHandler implements ErrorHandler {
+        // Xerces (including the JDK's built-in validator) exposes the element being validated in a DOMSource
+        private static final String CURRENT_ELEMENT_NODE =
+            "http://apache.org/xml/properties/dom/current-element-node";
+        private static final String XOP_NS = "http://www.w3.org/2004/08/xop/include";
+
+        private final Validator validator;
+        private final ErrorHandler origErrorHandler;
+
+        MtomValidationErrorHandler(Validator validator) {
+            this.validator = validator;
+            this.origErrorHandler = validator.getErrorHandler();
         }
-        
-        
+
         @Override
         public void warning(SAXParseException exception) throws SAXException {
-            
             if (this.origErrorHandler != null) {
                 this.origErrorHandler.warning(exception);
-            } else {
-                // do nothing
             }
         }
 
         @Override
         public void error(SAXParseException exception) throws SAXException {
-            if (this.isCVC312Exception(exception)) {
-                String elementName = this.getAttachmentElementName(exception);
-                if (node != null && this.findIncludeNode(node, elementName)) {
-                    return;
-                }
+            if (isElementChildrenNotAllowed(exception) && isXopIncludeOnly(getCurrentElement())) {
+                return;
             }
-            
+
             if (this.origErrorHandler != null) {
                 this.origErrorHandler.error(exception);
             } else {
                 throw exception;
             }
-            
         }
 
         @Override
@@ -239,44 +240,43 @@ public class XMLStreamDataWriter implements DataWriter<XMLStreamWriter> {
             } else {
                 throw exception;
             }
-            
         }
-        
-        private boolean isCVC312Exception(SAXParseException exception) {
+
+        // Match on the error code only: the rest of the message is localized
+        private static boolean isElementChildrenNotAllowed(SAXParseException exception) {
             String msg = exception.getMessage();
-            return (msg.startsWith("cvc-type.3.1.2") || msg.startsWith("cvc-complex-type.2.2"))
-                && msg.endsWith("is a simple type, so it must have no element information item [children].");
-                
-           
+            return msg != null
+                && (msg.startsWith("cvc-type.3.1.2:") || msg.startsWith("cvc-complex-type.2.2:"));
         }
-        
-        private String getAttachmentElementName(SAXParseException exception) {
-            String msg = exception.getMessage();
-            String[] str = msg.split("'");
-            return str[1];
+
+        private Node getCurrentElement() {
+            try {
+                Object node = validator.getProperty(CURRENT_ELEMENT_NODE);
+                return node instanceof Node ? (Node)node : null;
+            } catch (SAXException ex) {
+                // not supported by this validator, so the error is reported
+                return null;
+            }
         }
-        
-        private boolean findIncludeNode(Node checkNode, String mtomElement) {
-            NodeList nList = checkNode.getChildNodes();
-            for (int i = 0; i < nList.getLength(); i++) {
-                Node nNode = nList.item(i);
-                if (nNode.getLocalName() != null 
-                    && nNode.getLocalName().equals(mtomElement)) {
-                    NodeList subNodeList = nNode.getChildNodes();
-                    for (int j = 0; j < subNodeList.getLength(); j++) {
-                        Node subNode = subNodeList.item(j);
-                        if ("http://www.w3.org/2004/08/xop/include".equals(subNode.getNamespaceURI())
-                            && "Include".equals(subNode.getLocalName())) {
-                            // This is the Mtom element which break the SchemaValidation so ignore this
-                            return true;
-                        }
+
+        private static boolean isXopIncludeOnly(Node element) {
+            if (element == null) {
+                return false;
+            }
+            boolean found = false;
+            for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling()) {
+                if (child.getNodeType() == Node.ELEMENT_NODE) {
+                    if (found || !XOP_NS.equals(child.getNamespaceURI())
+                        || !"Include".equals(child.getLocalName())) {
+                        return false;
                     }
-                } else if (findIncludeNode(nNode, mtomElement)) {
-                    return true;
+                    found = true;
+                } else if ((child.getNodeType() == Node.TEXT_NODE || child.getNodeType() == Node.CDATA_SECTION_NODE)
+                    && !child.getNodeValue().isBlank()) {
+                    return false;
                 }
             }
-            return false;
+            return found;
         }
     }
-
 }
