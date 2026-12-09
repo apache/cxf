@@ -181,6 +181,9 @@ public class MessageImpl extends StringMapImpl implements Message {
         return contextCache.get(key);
     }
     public Set<String> getContextualPropertyKeys() {
+        if (contextCache == null) {
+            calcContextCache();
+        }
         return contextCache.keySet();
     }
 
