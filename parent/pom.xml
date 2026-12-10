@@ -174,7 +174,7 @@
         <cxf.junit.version>4.13.2</cxf.junit.version>
         <cxf.junit5.version>5.14.5</cxf.junit5.version>
         <cxf.kerby.version>2.1.2</cxf.kerby.version>
-        <cxf.ldapsdk.version>7.0.6</cxf.ldapsdk.version>
+        <cxf.ldapsdk.version>7.0.7</cxf.ldapsdk.version>
         <cxf.littleproxy.version>2.11.0</cxf.littleproxy.version>
         <cxf.logback.classic.version>1.6.8</cxf.logback.classic.version>
         <cxf.lucene.version>9.12.3</cxf.lucene.version>
@@ -232,7 +232,7 @@
              with a qualifier. We do want a range. -->
         <cxf.validation.api.package.version>[3,4)</cxf.validation.api.package.version>
         <cxf.validation.api.version>3.0.2</cxf.validation.api.version>
-        <cxf.velocity.version>2.4.1</cxf.velocity.version>
+        <cxf.velocity.version>2.5</cxf.velocity.version>
         <cxf.wildfly.common.version>2.0.1</cxf.wildfly.common.version>
         <cxf.wiremock.version>3.13.2</cxf.wiremock.version>
         <cxf.woodstox.core.version>7.3.0</cxf.woodstox.core.version>
