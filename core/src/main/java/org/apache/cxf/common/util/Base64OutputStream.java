@@ -56,7 +56,7 @@ public class Base64OutputStream extends FilterOutputStream {
         Base64Utility.encodeAndStream(theChunk, off, lenToEncode - rem, urlSafe, out);
 
         if (rem > 0) {
-            lastChunk = newArray(theChunk, off + lenToEncode - rem, rem);
+            lastChunk = newArray(theChunk, Math.addExact(off, lenToEncode - rem), rem);
         } else {
             lastChunk = null;
         }
