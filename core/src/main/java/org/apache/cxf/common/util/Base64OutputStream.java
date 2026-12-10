@@ -21,7 +21,6 @@ package org.apache.cxf.common.util;
 import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.nio.ByteBuffer;
 
 public class Base64OutputStream extends FilterOutputStream {
     private byte[] lastChunk;
@@ -34,8 +33,8 @@ public class Base64OutputStream extends FilterOutputStream {
 
     @Override
     public void write(int value) throws IOException {
-        byte[] bytes = ByteBuffer.allocate(Integer.SIZE / 8).putInt(value).array();
-        write(bytes, 0, bytes.length);
+        // OutputStream.write(int) writes a single byte, the low-order 8 bits of the value
+        write(new byte[] {(byte)value}, 0, 1);
     }
 
     @Override
@@ -57,7 +56,7 @@ public class Base64OutputStream extends FilterOutputStream {
         Base64Utility.encodeAndStream(theChunk, off, lenToEncode - rem, urlSafe, out);
 
         if (rem > 0) {
-            lastChunk = newArray(theChunk, lenToEncode - rem, rem);
+            lastChunk = newArray(theChunk, off + lenToEncode - rem, rem);
         } else {
             lastChunk = null;
         }
