@@ -150,7 +150,7 @@ public class PrettyPrintXMLStreamWriter implements XMLStreamWriter {
 
     public void writeEmptyElement(java.lang.String namespaceURI, java.lang.String localName)
         throws XMLStreamException {
-        baseWriter.writeEmptyElement(localName, namespaceURI);
+        baseWriter.writeEmptyElement(namespaceURI, localName);
     }
 
     public void writeEmptyElement(java.lang.String prefix,
