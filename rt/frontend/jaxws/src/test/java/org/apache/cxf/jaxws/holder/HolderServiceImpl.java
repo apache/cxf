@@ -38,4 +38,9 @@ public class HolderServiceImpl implements HolderService {
     public String echo3(Holder<String> header, String s1) {
         return s1;
     }
+
+    public String echo4(Holder<String> header, String s1) {
+        header.value = null;
+        return s1;
+    }
 }

@@ -240,10 +240,11 @@ public class SoapOutInterceptor extends AbstractSoapInterceptor {
                     continue;
                 }
                 Object arg = objs.get(part);
+                // Remove the header part even if it is null, otherwise it is written to the SOAP Body
+                objs.remove(part);
                 if (arg == null) {
                     continue;
                 }
-                objs.remove(part);
                 if (!(startedHeader || preexistingHeaders)) {
                     try {
                         xtw.writeStartElement(soapPrefix,

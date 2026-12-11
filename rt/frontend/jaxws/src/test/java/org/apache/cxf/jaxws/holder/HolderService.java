@@ -35,4 +35,7 @@ public interface HolderService {
     String echo3(@WebParam(mode = Mode.INOUT, header = true, name = "header")
                  Holder<String> header, String s1);
 
+    String echo4(@WebParam(mode = Mode.INOUT, header = true, name = "header")
+                 Holder<String> header, String s1);
+
 }
