@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 
 import javax.xml.namespace.QName;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -45,6 +46,7 @@ import javax.xml.transform.stream.StreamSource;
 import org.w3c.dom.Attr;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 
 import org.xml.sax.InputSource;
 
@@ -65,6 +67,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 public class StaxUtilsTest {
+
+    private static final String ENTITY_XML = "<!DOCTYPE r [<!ENTITY e 'x'>]><r>a&e;b</r>";
 
     @Test
     public void testFactoryCreation() {
@@ -664,6 +668,61 @@ public class StaxUtilsTest {
         } catch (XMLStreamException ex) {
             assertTrue(ex.getMessage().contains("Maximum Number of Child Elements limit"));
         }
+    }
+
+    private static XMLStreamReader createEntityReferenceReader() throws Exception {
+        // a reader with DTD support that reports entity references rather than replacing them
+        XMLInputFactory factory = new WstxInputFactory();
+        factory.setProperty(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES, Boolean.FALSE);
+        return factory.createXMLStreamReader(new StringReader(ENTITY_XML));
+    }
+
+    @Test
+    public void testReadEntityReferenceIsRejected() throws Exception {
+        try {
+            StaxUtils.read(createEntityReferenceReader());
+            fail("Entity references must be rejected");
+        } catch (XMLStreamException ex) {
+            assertTrue(ex.getMessage().contains("Entity references are not supported"));
+        }
+    }
+
+    @Test
+    public void testReadUndeclaredEntityReferenceIsRejected() throws Exception {
+        // CXF's own reader reports an undeclared entity as an entity reference
+        try {
+            StaxUtils.read(StaxUtils.createXMLStreamReader(new StringReader("<r>a&foo;b</r>")));
+            fail("Entity references must be rejected");
+        } catch (XMLStreamException ex) {
+            assertTrue(ex.getMessage().contains("Entity references are not supported"));
+        }
+    }
+
+    @Test
+    public void testReadEntityReferenceWithContextIsRejected() throws Exception {
+        Document doc = DOMUtils.newDocument();
+        try {
+            StaxUtils.readDocElements(doc, doc, createEntityReferenceReader(),
+                                      new StaxUtils.StreamToDOMContext(true, false, false));
+            fail("Entity references must be rejected");
+        } catch (XMLStreamException ex) {
+            assertTrue(ex.getMessage().contains("Entity references are not supported"));
+        }
+    }
+
+    @Test
+    public void testWriteEntityReference() throws Exception {
+        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+        dbf.setExpandEntityReferences(false);
+        Document doc = dbf.newDocumentBuilder().parse(new InputSource(new StringReader(ENTITY_XML)));
+        Node ref = doc.getDocumentElement().getChildNodes().item(1);
+        assertEquals(Node.ENTITY_REFERENCE_NODE, ref.getNodeType());
+
+        StringWriter sw = new StringWriter();
+        XMLStreamWriter writer = StaxUtils.createXMLStreamWriter(sw);
+        StaxUtils.writeNode(doc.getDocumentElement(), writer, false);
+        writer.flush();
+        assertEquals("<r>a&e;b</r>", sw.toString());
     }
 
 }
