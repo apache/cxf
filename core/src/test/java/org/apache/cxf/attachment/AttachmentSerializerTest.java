@@ -20,6 +20,8 @@ package org.apache.cxf.attachment;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -40,6 +42,7 @@ import org.apache.cxf.message.MessageImpl;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -345,6 +348,62 @@ public class AttachmentSerializerTest {
         InputStream is = getClass().getResourceAsStream("my.wav");
         a.setDataHandler(new DataHandler(new ByteArrayDataSource(is, contentType)));
         return a;
+    }
+
+    @Test
+    public void testBase64WithShortReads() throws Exception {
+        final byte[] data = new byte[10000];
+        for (int i = 0; i < data.length; i++) {
+            data[i] = (byte)i;
+        }
+        // a stream that returns at most 4 bytes per read, so the encoder must carry over
+        // the bytes that don't make up a full 3-byte group between reads
+        DataSource ds = new DataSource() {
+            public InputStream getInputStream() {
+                return new FilterInputStream(new ByteArrayInputStream(data)) {
+                    @Override
+                    public int read(byte[] b, int off, int len) throws IOException {
+                        return super.read(b, off, Math.min(len, 4));
+                    }
+                };
+            }
+            public OutputStream getOutputStream() {
+                throw new UnsupportedOperationException();
+            }
+            public String getContentType() {
+                return "application/octet-stream";
+            }
+            public String getName() {
+                return "test";
+            }
+        };
+        AttachmentImpl a = new AttachmentImpl("test.bin");
+        a.setDataHandler(new DataHandler(ds));
+
+        MessageImpl msg = new MessageImpl();
+        Collection<Attachment> atts = new ArrayList<>();
+        atts.add(a);
+        msg.setAttachments(atts);
+        msg.put(Message.CONTENT_TYPE, "application/soap+xml");
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        msg.setContent(OutputStream.class, out);
+
+        AttachmentSerializer serializer = new AttachmentSerializer(msg);
+        serializer.setContentTransferEncoding("base64");
+        serializer.writeProlog();
+        out.write("<soap:Body/>".getBytes());
+        serializer.writeAttachments();
+        out.flush();
+
+        String ct = (String) msg.get(Message.CONTENT_TYPE);
+        MimeMultipart multipart =
+            new MimeMultipart(new ByteArrayDataSource(new ByteArrayInputStream(out.toByteArray()), ct));
+        MimeBodyPart part = (MimeBodyPart) multipart.getBodyPart(1);
+        assertEquals("base64", part.getEncoding());
+        try (InputStream in = part.getInputStream()) {
+            assertArrayEquals(data, in.readAllBytes());
+        }
     }
 
     private static MimeBodyPart writeAndParseAttachment(AttachmentImpl a) throws Exception {
