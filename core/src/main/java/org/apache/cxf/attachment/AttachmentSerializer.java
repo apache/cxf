@@ -363,6 +363,9 @@ public class AttachmentSerializer {
                     // we've hit the end, but still have stuff left, write it out
                     Base64Utility.encodeAndStream(buffer, 0, left, output);
                     total += left;
+                } else {
+                    // the leftover bytes at the start of the buffer are still to be encoded
+                    n += left;
                 }
             } else {
                 n = input.read(buffer);
