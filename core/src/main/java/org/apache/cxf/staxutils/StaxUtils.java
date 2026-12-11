@@ -1075,7 +1075,7 @@ public final class StaxUtils {
             writer.writeCData(((CDATASection)n).getData());
             break;
         case Node.ENTITY_REFERENCE_NODE:
-            writer.writeEntityRef(((EntityReference)n).getNodeValue());
+            writer.writeEntityRef(((EntityReference)n).getNodeName());
             break;
         case Node.PROCESSING_INSTRUCTION_NODE:
             ProcessingInstruction pi = (ProcessingInstruction)n;
@@ -1341,8 +1341,8 @@ public final class StaxUtils {
                 parent.appendChild(doc.createProcessingInstruction(reader.getPITarget(), reader.getPIData()));
                 break;
             case XMLStreamConstants.ENTITY_REFERENCE:
-                parent.appendChild(doc.createProcessingInstruction(reader.getPITarget(), reader.getPIData()));
-                break;
+                // CXF does not resolve entities, so reject the document rather than silently drop the content
+                throw new XMLStreamException("Entity references are not supported", reader.getLocation());
             default:
                 break;
             }
@@ -1500,8 +1500,8 @@ public final class StaxUtils {
                 parent.appendChild(doc.createProcessingInstruction(reader.getPITarget(), reader.getPIData()));
                 break;
             case XMLStreamConstants.ENTITY_REFERENCE:
-                parent.appendChild(doc.createProcessingInstruction(reader.getPITarget(), reader.getPIData()));
-                break;
+                // CXF does not resolve entities, so reject the document rather than silently drop the content
+                throw new XMLStreamException("Entity references are not supported", reader.getLocation());
             default:
                 break;
             }
