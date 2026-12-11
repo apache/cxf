@@ -97,6 +97,14 @@ public class HolderTest extends AbstractJaxWsTest {
         assertValid("//h:echo3Response/return[text()='one']", response);
         assertValid("//s:Header/h:header[text()='header']", response);
 
+        // CXF-6751 - a null in/out header must not be written to the SOAP Body
+        response = invoke(ADDRESS, LocalTransportFactory.TRANSPORT_ID, "echo4.xml");
+
+        assertNotNull(response);
+        assertNoFault(response);
+        assertValid("//h:echo4Response/return[text()='one']", response);
+        assertInvalid("//h:header", response);
+        assertValid("//s:Body[count(*)=1]", response);
     }
 
 }
