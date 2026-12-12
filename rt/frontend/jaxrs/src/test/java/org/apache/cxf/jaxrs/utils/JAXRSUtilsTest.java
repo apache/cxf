@@ -40,6 +40,8 @@ import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.Application;
@@ -1557,6 +1559,27 @@ public class JAXRSUtilsTest {
     }
 
     @Test
+    public void testRegexPathParamWithLeadingSlash() throws Exception {
+        URITemplate template = new URITemplate("/.well-known/oauth-protected-resource{suffix:(/.*)?}");
+        Method m = LeadingSlashResource.class.getMethod("get", String.class, List.class);
+        OperationResourceInfo ori =
+            new OperationResourceInfo(m, new ClassResourceInfo(LeadingSlashResource.class));
+
+        for (String suffix : new String[] {"/mcp", "/a/b", "/"}) {
+            MultivaluedMap<String, String> values = new MetadataMap<>();
+            assertTrue(template.match("/.well-known/oauth-protected-resource" + suffix, values));
+            assertEquals(suffix, values.getFirst("suffix"));
+
+            Message message = createMessage();
+            message.put(URITemplate.TEMPLATE_PARAMETERS, values);
+            List<Object> params = JAXRSUtils.processParameters(ori, values, message);
+            assertEquals("String @PathParam", suffix, params.get(0));
+            assertEquals("List<String> @PathParam", List.of(suffix), params.get(1));
+            assertEquals("UriInfo", suffix, new UriInfoImpl(message).getPathParameters().getFirst("suffix"));
+        }
+    }
+
+    @Test
     public void testFormParameters() throws Exception {
         doTestFormParameters(true);
     }
@@ -2151,6 +2174,14 @@ public class JAXRSUtilsTest {
         when(endpoint.get(ServerProviderFactory.class.getName()))
                 .thenReturn(ServerProviderFactory.getInstance());
         return endpoint;
+    }
+
+    public static class LeadingSlashResource {
+        @GET
+        public String get(@PathParam("suffix") String suffix,
+                          @PathParam("suffix") List<String> suffixes) {
+            return suffix;
+        }
     }
 
     @SuppressWarnings("unchecked")
