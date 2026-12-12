@@ -21,6 +21,7 @@ package org.apache.cxf.jaxrs.client;
 
 import jakarta.ws.rs.ConstrainedTo;
 import jakarta.ws.rs.RuntimeType;
+import jakarta.ws.rs.client.ClientRequestFilter;
 import jakarta.ws.rs.ext.ParamConverter;
 import jakarta.ws.rs.ext.ParamConverterProvider;
 import org.apache.cxf.Bus;
@@ -30,6 +31,9 @@ import org.apache.cxf.message.MessageImpl;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
 
@@ -71,5 +75,24 @@ public class ClientProviderFactoryTest {
         ParamConverter<Customer> h2 = pf.createParameterHandler(Customer.class, Customer.class, null,
                                                                 new MessageImpl());
         assertSame(h2, hp);
+    }
+
+    @Test
+    public void testCopyDoesNotShareItsProviderLists() {
+        final ClientProviderFactory pf = ClientProviderFactory.createInstance(new ExtensionManagerBus());
+        pf.registerUserProvider((ClientRequestFilter) context -> { });
+
+        final ClientProviderFactory copy = pf.copy();
+        assertEquals(1, copy.getClientRequestFilters().size());
+        assertSame(pf.getClientRequestFilters().get(0), copy.getClientRequestFilters().get(0));
+        assertSame(pf.getBus(), copy.getBus());
+
+        copy.registerUserProvider((ClientRequestFilter) context -> { });
+        copy.registerUserProvider(new CustomerParameterHandler());
+        assertEquals(2, copy.getClientRequestFilters().size());
+        assertNotNull(copy.createParameterHandler(Customer.class, Customer.class, null, new MessageImpl()));
+
+        assertEquals(1, pf.getClientRequestFilters().size());
+        assertNull(pf.createParameterHandler(Customer.class, Customer.class, null, new MessageImpl()));
     }
 }
