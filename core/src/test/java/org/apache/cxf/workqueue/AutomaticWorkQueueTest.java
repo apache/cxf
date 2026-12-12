@@ -19,6 +19,7 @@
 
 package org.apache.cxf.workqueue;
 
+import java.util.Dictionary;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -31,6 +32,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeNoException;
@@ -83,6 +85,33 @@ public class AutomaticWorkQueueTest {
         assertEquals(DEFAULT_LOW_WATER_MARK, workqueue.getLowWaterMark());
     }
 
+
+    @Test
+    public void testGetProperties() {
+        // values of 1000 and over would get locale grouping separators if formatted as numbers
+        workqueue = new AutomaticWorkQueueImpl(2000, 3, 1500, 5, 120000L, "test-queue");
+        Dictionary<String, String> properties = workqueue.getProperties();
+        assertEquals("test-queue", properties.get("name"));
+        assertEquals("1500", properties.get("highWaterMark"));
+        assertEquals("5", properties.get("lowWaterMark"));
+        assertEquals("3", properties.get("initialSize"));
+        assertEquals("120000", properties.get("dequeueTimeout"));
+        assertEquals("2000", properties.get("queueSize"));
+
+        // the properties can be read back by update()
+        AutomaticWorkQueueImpl other = new AutomaticWorkQueueImpl("test-queue");
+        other.update(properties);
+        assertEquals(properties, other.getProperties());
+    }
+
+    @Test
+    public void testGetPropertiesWithoutName() {
+        workqueue = new AutomaticWorkQueueImpl(DEFAULT_MAX_QUEUE_SIZE, INITIAL_SIZE, DEFAULT_HIGH_WATER_MARK,
+                                               DEFAULT_LOW_WATER_MARK, DEFAULT_DEQUEUE_TIMEOUT, null);
+        Dictionary<String, String> properties = workqueue.getProperties();
+        assertNull(properties.get("name"));
+        assertEquals(Integer.toString(DEFAULT_HIGH_WATER_MARK), properties.get("highWaterMark"));
+    }
 
     @Test
     public void testEnqueueWithTimeout() throws Exception {
