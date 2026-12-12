@@ -21,7 +21,9 @@ package org.apache.cxf.common.util;
 
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.Random;
 import java.util.zip.DataFormatException;
+import java.util.zip.Deflater;
 
 import org.apache.cxf.helpers.IOUtils;
 
@@ -81,5 +83,29 @@ public class CompressionUtilsTest {
             assertEquals("Inflated data exceeds the maximum allowed size of "
                 + CompressionUtils.DEFAULT_MAX_INFLATED_SIZE + " bytes", e.getMessage());
         }
+    }
+
+    @Test
+    public void testDeflateInflateRoundTripSmallInputs() throws Exception {
+        // the deflate stream has a fixed overhead, so very small inputs deflate to more bytes than the input
+        for (boolean nowrap : new boolean[] {true, false}) {
+            for (int len = 0; len <= 8; len++) {
+                byte[] original = new byte[len];
+                new Random(len).nextBytes(original);
+                byte[] deflated = CompressionUtils.deflate(original, nowrap);
+                InputStream inflated = CompressionUtils.inflate(deflated, nowrap);
+                assertArrayEquals("nowrap=" + nowrap + ", length=" + len,
+                                  original, IOUtils.readBytesFromStream(inflated, Math.max(len, 1)));
+            }
+        }
+    }
+
+    @Test
+    public void testDeflateInflateRoundTripIncompressible() throws Exception {
+        byte[] original = new byte[100_000];
+        new Random(42).nextBytes(original);
+        byte[] deflated = CompressionUtils.deflate(original, Deflater.NO_COMPRESSION, true);
+        InputStream inflated = CompressionUtils.inflate(deflated, true);
+        assertArrayEquals(original, IOUtils.readBytesFromStream(inflated, original.length));
     }
 }
