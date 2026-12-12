@@ -800,7 +800,7 @@ public class URITemplateTest {
         Assert.assertEquals("cxf", values.get("project").get(0));
     }
 
-    @Test
+    @Test(timeout = 1000)
     public void testAdjacentVariables() {
         URITemplate t = new URITemplate("/{a}{b}{c}.json");
         MultivaluedMap<String, String> values = new MetadataMap<>();
@@ -819,6 +819,28 @@ public class URITemplateTest {
         assertEquals("a", values.getFirst("a"));
         assertEquals("bc", values.getFirst("b"));
         assertEquals("/more", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
+    }
+    
+    @Test(timeout = 1000)
+    public void testAdjacentVariablesWithLiterals() {
+        URITemplate t = new URITemplate("/{a}-{b}-{c}.json");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertTrue(t.match("/" + "a-".repeat(300) + ".json", values));
+        assertEquals("a", values.getFirst("a"));
+        assertEquals("a", values.getFirst("b"));
+        assertEquals("a-".repeat(298), values.getFirst("c"));
+        assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
+    }
+
+    @Test(timeout = 1000)
+    public void testAdjacentVariablesWithPats() {
+        URITemplate t = new URITemplate("/{a}-{b}-/{c}.json");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertTrue(t.match("/" + "a-".repeat(300) + "/" + "c-".repeat(300) + ".json", values));
+        assertEquals("a", values.getFirst("a"));
+        assertEquals("a-".repeat(298) + "a", values.getFirst("b"));
+        assertEquals("c-".repeat(300), values.getFirst("c"));
+        assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
     }
 
     @Test

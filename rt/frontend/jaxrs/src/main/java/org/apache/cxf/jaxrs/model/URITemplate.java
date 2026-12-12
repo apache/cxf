@@ -93,7 +93,7 @@ public final class URITemplate {
                         patternBuilder.append(pattern);
                         patternBuilder.append(')');
                     }
-                } else if (isUnconstrainedVariable(c + 1)) {
+                } else if (isUnconstrainedVariable(c + 1, true /* check over adjacent literal */)) {
                     patternBuilder.append(ADJACENT_PATH_VARIABLE_REGEX);
                 } else {
                     patternBuilder.append(DEFAULT_PATH_VARIABLE_REGEX);
@@ -112,12 +112,25 @@ public final class URITemplate {
         templateRegexPattern = Pattern.compile(patternBuilder.toString());
     }
 
-    private boolean isUnconstrainedVariable(int index) {
+    private boolean isUnconstrainedVariable(int index, boolean checkAdjacent) {
         if (index >= uriChunks.size()) {
             return false;
         }
         UriChunk chunk = uriChunks.get(index);
-        return chunk instanceof Variable && ((Variable)chunk).getPattern() == null;
+        if (chunk instanceof Variable || !checkAdjacent) {
+            return ((Variable)chunk).getPattern() == null;
+        } else if (checkAdjacent) {
+            // Continue looking for patterns like {a}-{b}-{c}, path separator ends
+            // the lookup right away
+            final Literal literal = (Literal) chunk;
+            if (!literal.getValue().contains(SLASH) /* not a path segment */) {
+                return isUnconstrainedVariable(index + 1, false);
+            } else {
+                return false;
+            }
+        } else {
+            return false;
+        }
     }
 
     public String getLiteralChars() {
