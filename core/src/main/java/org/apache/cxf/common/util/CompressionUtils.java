@@ -30,6 +30,8 @@ public final class CompressionUtils {
     public static final long DEFAULT_MAX_INFLATED_SIZE =
         SystemPropertyAction.getInteger("org.apache.cxf.compression-max-inflated-size", 10 * 1024 * 1024);
 
+    private static final int MIN_DEFLATE_BUFFER_SIZE = 64;
+
     private CompressionUtils() {
 
     }
@@ -44,6 +46,16 @@ public final class CompressionUtils {
     public static InputStream inflate(byte[] deflatedToken, boolean nowrap, long maxInflatedSize)
         throws DataFormatException {
         Inflater inflater = new Inflater(nowrap);
+        try {
+            return inflate(inflater, deflatedToken, maxInflatedSize);
+        } finally {
+            // release the native zlib memory now rather than when the Inflater is garbage collected
+            inflater.end();
+        }
+    }
+
+    private static InputStream inflate(Inflater inflater, byte[] deflatedToken, long maxInflatedSize)
+        throws DataFormatException {
         inflater.setInput(deflatedToken);
 
         byte[] buffer = new byte[deflatedToken.length];
@@ -81,17 +93,24 @@ public final class CompressionUtils {
 
     public static byte[] deflate(byte[] tokenBytes, int level, boolean nowrap) {
         Deflater compresser = new Deflater(level, nowrap);
+        try {
+            compresser.setInput(tokenBytes);
+            compresser.finish();
 
-        compresser.setInput(tokenBytes);
-        compresser.finish();
-
-        int tokenBytesLength = tokenBytes.length;
-        byte[] output = new byte[Math.addExact(tokenBytesLength, tokenBytesLength)];
-
-        int compressedDataLength = compresser.deflate(output);
-
-        byte[] result = new byte[compressedDataLength];
-        System.arraycopy(output, 0, result, 0, compressedDataLength);
-        return result;
+            // a buffer of twice the input size holds the whole stream in one call, except for very small
+            // inputs where the fixed overhead of the deflate stream is larger, so keep deflating until finished
+            int tokenBytesLength = tokenBytes.length;
+            int bufferSize = Math.max(Math.addExact(tokenBytesLength, tokenBytesLength), MIN_DEFLATE_BUFFER_SIZE);
+            byte[] buffer = new byte[bufferSize];
+            ByteArrayOutputStream deflatedToken = new ByteArrayOutputStream();
+            while (!compresser.finished()) {
+                int compressedDataLength = compresser.deflate(buffer);
+                deflatedToken.write(buffer, 0, compressedDataLength);
+            }
+            return deflatedToken.toByteArray();
+        } finally {
+            // release the native zlib memory now rather than when the Deflater is garbage collected
+            compresser.end();
+        }
     }
 }
