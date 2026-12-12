@@ -24,7 +24,6 @@ import java.beans.PropertyChangeListener;
 import java.lang.reflect.Method;
 import java.security.AccessController;
 import java.security.PrivilegedAction;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Dictionary;
 import java.util.Hashtable;
@@ -610,13 +609,15 @@ public class AutomaticWorkQueueImpl implements AutomaticWorkQueue {
     }
     public Dictionary<String, String> getProperties() {
         Dictionary<String, String> properties = new Hashtable<>();
-        NumberFormat nf = NumberFormat.getIntegerInstance();
-        properties.put("name", nf.format(getName()));
-        properties.put("highWaterMark", nf.format(getHighWaterMark()));
-        properties.put("lowWaterMark", nf.format(getLowWaterMark()));
-        properties.put("initialSize", nf.format(getLowWaterMark()));
-        properties.put("dequeueTimeout", nf.format(getLowWaterMark()));
-        properties.put("queueSize", nf.format(getLowWaterMark()));
+        // plain numbers, without locale grouping separators, so that update() can parse them
+        if (getName() != null) {
+            properties.put("name", getName());
+        }
+        properties.put("highWaterMark", Integer.toString(getHighWaterMark()));
+        properties.put("lowWaterMark", Integer.toString(getLowWaterMark()));
+        properties.put("initialSize", Integer.toString(getInitialSize()));
+        properties.put("dequeueTimeout", Long.toString(dequeueTimeout));
+        properties.put("queueSize", Integer.toString(maxQueueSize));
         return properties;
     }
 }
