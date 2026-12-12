@@ -104,9 +104,13 @@ public class MAPAggregatorImpl extends MAPAggregator {
      * (by EndpointInfo) using it, so that closing one client neither shuts the Destination
      * down nor leaves it pointing at a closed client while other clients are still waiting
      * for responses on it. Destinations and clients are only weakly referenced here, so a
-     * client that is never closed can still be garbage collected; the observer each client
-     * registered is kept on its own EndpointInfo (DECOUPLED_OBSERVER) so it lives exactly
-     * as long as the client.
+     * client that is never closed can still be garbage collected, except the one whose
+     * observer the Destination currently holds, which stays reachable from the Destination
+     * until it is closed. The observer each client registered is kept on its own
+     * EndpointInfo (DECOUPLED_OBSERVER) so it lives exactly as long as the client.
+     * Getting a Destination from the factory, registering a client on it, and releasing it
+     * (including the final shutdown) all happen under this map's lock, so a client cannot
+     * register on a Destination that is concurrently being shut down.
      */
     private static final Map<Destination, Set<EndpointInfo>> DECOUPLED_DEST_USERS = new WeakHashMap<>();
     private static final String DECOUPLED_OBSERVER = MAPAggregatorImpl.class.getName() + ".decoupledObserver";
@@ -1003,8 +1007,8 @@ public class MAPAggregatorImpl extends MAPAggregator {
                 DECOUPLED_DEST_USERS.remove(dest);
             }
             dest.setMessageObserver(null);
+            dest.shutdown();
         }
-        dest.shutdown();
     }
 
     /**
@@ -1024,12 +1028,15 @@ public class MAPAggregatorImpl extends MAPAggregator {
             ei.setName(new QName(ep.getEndpointInfo().getName().getNamespaceURI(),
                                  ep.getEndpointInfo().getName().getLocalPart() + ".decoupled"));
             ei.setAddress(address);
-            destination = factory.getDestination(ei, bus);
             Conduit conduit = ContextUtils.getConduit(null, message);
-            if (conduit != null) {
-                MessageObserver ob = conduit.getMessageObserver();
-                ob = new InterposedMessageObserver(bus, ob);
-                registerDecoupledDestination(destination, ep.getEndpointInfo(), ob);
+            synchronized (DECOUPLED_DEST_USERS) {
+                // under the same lock as releaseDecoupledDestination, so the Destination
+                // returned here cannot be shut down before this client is registered on it
+                destination = factory.getDestination(ei, bus);
+                if (conduit != null) {
+                    MessageObserver ob = new InterposedMessageObserver(bus, conduit.getMessageObserver());
+                    registerDecoupledDestination(destination, ep.getEndpointInfo(), ob);
+                }
             }
         }
         return destination;
