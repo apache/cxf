@@ -93,10 +93,14 @@ public final class URITemplate {
                         patternBuilder.append(pattern);
                         patternBuilder.append(')');
                     }
-                } else if (isUnconstrainedVariable(c + 1, true /* check over adjacent literal */)) {
-                    patternBuilder.append(ADJACENT_PATH_VARIABLE_REGEX);
                 } else {
-                    patternBuilder.append(DEFAULT_PATH_VARIABLE_REGEX);
+                    final String p = checkUnconstrainedVariable(c + 1,
+                        ADJACENT_PATH_VARIABLE_REGEX, true /* check over adjacent literal */);
+                    if (p != null) {
+                        patternBuilder.append(p);
+                    } else {
+                        patternBuilder.append(DEFAULT_PATH_VARIABLE_REGEX);
+                    }
                 }
             }
         }
@@ -112,24 +116,30 @@ public final class URITemplate {
         templateRegexPattern = Pattern.compile(patternBuilder.toString());
     }
 
-    private boolean isUnconstrainedVariable(int index, boolean checkAdjacent) {
+    private String checkUnconstrainedVariable(int index, String pattern, boolean checkAdjacent) {
         if (index >= uriChunks.size()) {
-            return false;
+            return null;
         }
         UriChunk chunk = uriChunks.get(index);
         if (chunk instanceof Variable || !checkAdjacent) {
-            return ((Variable)chunk).getPattern() == null;
-        } else if (checkAdjacent) {
+            if (chunk instanceof Variable) {
+                return ((Variable)chunk).getPattern() == null ? pattern : null;
+            } else {
+                return null;
+            }
+        } else if (chunk instanceof Literal && checkAdjacent) {
             // Continue looking for patterns like {a}-{b}-{c}, path separator ends
             // the lookup right away
             final Literal literal = (Literal) chunk;
-            if (!literal.getValue().contains(SLASH) /* not a path segment */) {
-                return isUnconstrainedVariable(index + 1, false);
+            final String value = literal.getValue();
+            if (!value.contains(SLASH) /* not a path segment */) {
+                // Stop on slash or first literal character match
+                return checkUnconstrainedVariable(index + 1, "([^/" + escape(value.charAt(0)) + "]+?)", false);
             } else {
-                return false;
+                return null;
             }
         } else {
-            return false;
+            return null;
         }
     }
 
@@ -162,6 +172,14 @@ public final class URITemplate {
      */
     public List<String> getCustomVariables() {
         return Collections.unmodifiableList(customVariables);
+    }
+
+    private static String escape(char ch) {
+        if (ch == '[' || ch == ']') {
+            return "\\" + ch;
+        } else {
+            return "" + ch;
+        }
     }
 
     private static String escapeCharacters(String expression) {
