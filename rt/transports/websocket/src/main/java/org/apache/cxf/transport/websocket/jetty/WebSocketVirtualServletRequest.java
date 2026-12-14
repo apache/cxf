@@ -88,7 +88,7 @@ public class WebSocketVirtualServletRequest implements HttpServletRequest {
         }
         String path = requestHeaders.get(WebSocketUtils.URI_KEY);
         String origin = websocket.getRequestURI();
-        if (!path.startsWith(origin)) {
+        if (!WebSocketUtils.isPathWithin(path, origin)) {
             LOG.log(Level.WARNING, "invalid path: {0} not within {1}", new Object[]{path, origin});
             throw new InvalidPathException();
         }

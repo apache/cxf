@@ -263,7 +263,7 @@ public class JAXRSClientServerWebSocketTest extends AbstractBusClientServerTestB
             List<WebSocketTestClient.Response> received = wsclient.getReceivedResponses();
             assertEquals(1, received.size());
             WebSocketTestClient.Response resp = received.get(0);
-            assertEquals(404, resp.getStatusCode());
+            assertEquals(400, resp.getStatusCode());
         }
     }
 
