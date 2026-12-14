@@ -147,11 +147,15 @@ public class JmsPullPoint extends AbstractPullPoint {
                 TextMessage txtMsg = (TextMessage) msg;
                 StringReader reader = new StringReader(txtMsg.getText());
                 XMLStreamReader xreader = StaxUtils.createXMLStreamReader(reader);
-                Notify notify = (Notify) jaxbContext.createUnmarshaller().unmarshal(xreader);
+                final Notify notify;
                 try {
-                    xreader.close();
-                } catch (XMLStreamException e) {
-                    //ignoreable
+                    notify = (Notify) jaxbContext.createUnmarshaller().unmarshal(xreader);
+                } finally {
+                    try {
+                        xreader.close();
+                    } catch (XMLStreamException e) {
+                        //ignoreable
+                    }
                 }
                 messages.addAll(notify.getNotificationMessage());
             }
