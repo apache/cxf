@@ -146,7 +146,7 @@ public class Slf4jLogger extends AbstractDelegatingLogger {
             }
         } else if (Level.FINER.equals(level)) {
             if (locationAwareLogger == null) {
-                logger.trace(msg, t);
+                logger.debug(msg, t);
             } else {
                 locationAwareLogger.log(null, FQCN, LocationAwareLogger.DEBUG_INT, msg, null, t);
             }
