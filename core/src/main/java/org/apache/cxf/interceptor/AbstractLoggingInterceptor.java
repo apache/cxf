@@ -232,8 +232,11 @@ public abstract class AbstractLoggingInterceptor extends AbstractPhaseIntercepto
         StringWriter swriter = new StringWriter();
         XMLStreamWriter xwriter = StaxUtils.createXMLStreamWriter(swriter);
         xwriter = new PrettyPrintXMLStreamWriter(xwriter, 2);
-        StaxUtils.copy(new StreamSource(new StringReader(stringWriter.getBuffer().toString())), xwriter);
-        xwriter.close();
+        try {
+            StaxUtils.copy(new StreamSource(new StringReader(stringWriter.getBuffer().toString())), xwriter);
+        } finally {
+            xwriter.close();
+        }
 
         String result = swriter.toString();
         if (result.length() < limit || limit == -1) {
