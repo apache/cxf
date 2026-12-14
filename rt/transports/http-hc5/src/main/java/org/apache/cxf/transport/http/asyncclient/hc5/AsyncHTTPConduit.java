@@ -67,6 +67,7 @@ import org.apache.cxf.transport.http.Headers;
 import org.apache.cxf.transport.http.HttpClientHTTPConduit;
 import org.apache.cxf.transport.http.asyncclient.hc5.AsyncHTTPConduitFactory.UseAsyncPolicy;
 import org.apache.cxf.transport.http.asyncclient.hc5.AsyncHttpResponseWrapperFactory.AsyncHttpResponseWrapper;
+import org.apache.cxf.transport.http.auth.HttpAuthHeader;
 import org.apache.cxf.transport.https.HttpsURLConnectionInfo;
 import org.apache.cxf.transports.http.configuration.HTTPClientPolicy;
 import org.apache.cxf.version.Version;
@@ -556,9 +557,15 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
             };
 
             ctx.setCredentialsProvider(credsProvider);
-            if (proxyAuthorizationPolicy != null && proxyAuthorizationPolicy.getUserName() != null) {
+            final HttpHost proxy = entity.getConfig().getProxy();
+            if (proxy != null && isPreemptiveBasicProxyAuth()) {
+                // BasicAuthCache drops a scheme without credentials, so the scheme has to carry them
+                final String password = proxyAuthorizationPolicy.getPassword();
+                final BasicScheme proxyAuthScheme = new BasicScheme();
+                proxyAuthScheme.initPreemptive(new UsernamePasswordCredentials(
+                    proxyAuthorizationPolicy.getUserName(), password != null ? password.toCharArray() : null));
                 final BasicAuthCache cache = new BasicAuthCache();
-                cache.put(entity.getConfig().getProxy(), new BasicScheme());
+                cache.put(proxy, proxyAuthScheme);
                 ctx.setAuthCache(cache);
             }
 
@@ -629,6 +636,15 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
                       null, /* the push handler factory, optional and may be null */
                       ctx,
                       callback);
+        }
+
+        // Only for Basic: a proxy that uses another scheme must not get the password before it asks for it
+        private boolean isPreemptiveBasicProxyAuth() {
+            if (proxyAuthorizationPolicy == null || proxyAuthorizationPolicy.getUserName() == null) {
+                return false;
+            }
+            final String authType = proxyAuthorizationPolicy.getAuthorizationType();
+            return authType == null || HttpAuthHeader.AUTH_TYPE_BASIC.equalsIgnoreCase(authType);
         }
 
         private boolean isSslTargetDifferent(URI lastURL, URI url) {
