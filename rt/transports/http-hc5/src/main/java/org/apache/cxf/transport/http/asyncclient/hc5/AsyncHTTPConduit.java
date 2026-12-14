@@ -63,6 +63,7 @@ import org.apache.cxf.message.Message;
 import org.apache.cxf.message.MessageUtils;
 import org.apache.cxf.service.model.EndpointInfo;
 import org.apache.cxf.transport.http.Address;
+import org.apache.cxf.transport.http.HTTPException;
 import org.apache.cxf.transport.http.Headers;
 import org.apache.cxf.transport.http.HttpClientHTTPConduit;
 import org.apache.cxf.transport.http.asyncclient.hc5.AsyncHTTPConduitFactory.UseAsyncPolicy;
@@ -787,6 +788,18 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
 
         protected String getResponseMessage() throws IOException {
             return getHttpResponse().getReasonPhrase();
+        }
+
+        @Override
+        protected int doProcessResponseCode() throws IOException {
+            try {
+                return super.doProcessResponseCode();
+            } catch (HTTPException e) {
+                // nobody reads the body of an error response: release the buffer, or the I/O dispatcher
+                // stays blocked in SharedInputBuffer.consumeContent() once the body does not fit
+                inbuf.shutdown();
+                throw e;
+            }
         }
 
         private String readHeaders(Headers h) throws IOException {
