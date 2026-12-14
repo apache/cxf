@@ -23,11 +23,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
+
+import org.apache.cxf.common.util.UrlUtils;
 
 /**
  *
@@ -233,27 +234,20 @@ public final class WebSocketUtils {
     /**
      * Checks whether the request path of an in-frame websocket request lies within the
      * base path of the upgrade request. The comparison is done on whole path segments
-     * (a path parameter introduced by ';' also ends a segment), any query string is ignored
-     * and paths containing '.' or '..' segments (also in percent-encoded form) are rejected.
+     * (a path parameter introduced by ';' also ends a segment) and any query string is ignored.
+     * Paths rejected by {@link UrlUtils#normalizeRawPath(String)}, such as those with '.' or '..'
+     * segments (also in percent-encoded form), are not within the base path.
      *
      * @param path the request path carried in the websocket frame
      * @param base the path of the websocket upgrade request
      * @return true if the path is the base path or lies beneath it
      */
     public static boolean isPathWithin(String path, String base) {
-        if (path == null || base == null) {
+        if (base == null || UrlUtils.normalizeRawPath(path) == null) {
             return false;
         }
         int q = path.indexOf('?');
         String p = q >= 0 ? path.substring(0, q) : path;
-        for (String segment : p.split("/")) {
-            int sc = segment.indexOf(';');
-            String s = (sc >= 0 ? segment.substring(0, sc) : segment)
-                .toLowerCase(Locale.ROOT).replace("%2e", ".");
-            if (".".equals(s) || "..".equals(s)) {
-                return false;
-            }
-        }
         if (base.endsWith("/")) {
             return p.startsWith(base);
         }

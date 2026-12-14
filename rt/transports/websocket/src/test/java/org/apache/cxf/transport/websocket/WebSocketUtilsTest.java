@@ -104,6 +104,9 @@ public class WebSocketUtilsTest {
         assertFalse(WebSocketUtils.isPathWithin(base + "/%2E%2e/other", base));
         assertFalse(WebSocketUtils.isPathWithin(base + "/..;x=y/other", base));
         assertFalse(WebSocketUtils.isPathWithin(base + "/books/..", base));
+        assertFalse(WebSocketUtils.isPathWithin(base + "/a\\b", base));
+        assertFalse(WebSocketUtils.isPathWithin(base + "/a%5Cb", base));
+        assertFalse(WebSocketUtils.isPathWithin(base + "/a%00b", base));
         assertFalse(WebSocketUtils.isPathWithin("/svc", "/svc/"));
         assertFalse(WebSocketUtils.isPathWithin(null, base));
         assertFalse(WebSocketUtils.isPathWithin(base, null));
