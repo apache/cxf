@@ -41,6 +41,7 @@ import org.apache.cxf.transport.http.DestinationRegistry;
 import org.apache.cxf.transport.http_undertow.UndertowHTTPDestination;
 import org.apache.cxf.transport.http_undertow.UndertowHTTPHandler;
 import org.apache.cxf.transport.http_undertow.UndertowHTTPServerEngineFactory;
+import org.apache.cxf.transport.websocket.InvalidPathException;
 import org.apache.cxf.transport.websocket.WebSocketConstants;
 import org.apache.cxf.transport.websocket.WebSocketDestinationService;
 import org.apache.cxf.transport.websocket.WebSocketUtils;
@@ -211,9 +212,9 @@ public class UndertowWebSocketDestination extends UndertowHTTPDestination
 
                 @Override
                 public void run() {
+                    HttpServletResponse response = new WebSocketUndertowServletResponse(channel);
                     try {
                         HttpServletRequest request = new WebSocketUndertowServletRequest(channel, message, exchange);
-                        HttpServletResponse response = new WebSocketUndertowServletResponse(channel);
                         if (request.getHeader(WebSocketConstants.DEFAULT_REQUEST_ID_KEY) != null) {
                             String headerValue = request.getHeader(WebSocketConstants.DEFAULT_REQUEST_ID_KEY);
                             if (WebSocketUtils.isContainingCRLF(headerValue)) {
@@ -224,6 +225,12 @@ public class UndertowWebSocketDestination extends UndertowHTTPDestination
                             }
                         }
                         handleNormalRequest(request, response);
+                    } catch (InvalidPathException ex) {
+                        try {
+                            response.sendError(400);
+                        } catch (IOException ioe) {
+                            LOG.log(Level.FINE, "Failed to send error response", ioe);
+                        }
                     } catch (Exception ex) {
                         ex.printStackTrace();
                     }

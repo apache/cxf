@@ -25,6 +25,8 @@ import java.util.TreeMap;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 /**
@@ -80,5 +82,30 @@ public class WebSocketUtilsTest {
                     + expected[epos + i] + " but was " + result[rpos + i]);
             }
         }
+    }
+
+    @Test
+    public void testIsPathWithin() {
+        String base = "/websocket/web/bookstore";
+        assertTrue(WebSocketUtils.isPathWithin(base, base));
+        assertTrue(WebSocketUtils.isPathWithin(base + "/booknames", base));
+        assertTrue(WebSocketUtils.isPathWithin(base + "/books/123?a=b", base));
+        assertTrue(WebSocketUtils.isPathWithin(base + "?a=b", base));
+        assertTrue(WebSocketUtils.isPathWithin(base + ";v=1/books", base));
+        assertTrue(WebSocketUtils.isPathWithin(base + "/books;v=1", base));
+        assertTrue(WebSocketUtils.isPathWithin("/svc/books", "/svc/"));
+
+        assertFalse(WebSocketUtils.isPathWithin("/websocket/bookstore2", base));
+        assertFalse(WebSocketUtils.isPathWithin(base + "2", base));
+        assertFalse(WebSocketUtils.isPathWithin(base + "FOO/books", base));
+        assertFalse(WebSocketUtils.isPathWithin(base + "/../other", base));
+        assertFalse(WebSocketUtils.isPathWithin(base + "/./books", base));
+        assertFalse(WebSocketUtils.isPathWithin(base + "/%2e%2e/other", base));
+        assertFalse(WebSocketUtils.isPathWithin(base + "/%2E%2e/other", base));
+        assertFalse(WebSocketUtils.isPathWithin(base + "/..;x=y/other", base));
+        assertFalse(WebSocketUtils.isPathWithin(base + "/books/..", base));
+        assertFalse(WebSocketUtils.isPathWithin("/svc", "/svc/"));
+        assertFalse(WebSocketUtils.isPathWithin(null, base));
+        assertFalse(WebSocketUtils.isPathWithin(base, null));
     }
 }

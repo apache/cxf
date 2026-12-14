@@ -23,6 +23,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.TreeMap;
@@ -227,6 +228,36 @@ public final class WebSocketUtils {
 
     public static boolean isContainingCRLF(String value) {
         return CR_OR_LF.matcher(value).find();
+    }
+
+    /**
+     * Checks whether the request path of an in-frame websocket request lies within the
+     * base path of the upgrade request. The comparison is done on whole path segments
+     * (a path parameter introduced by ';' also ends a segment), any query string is ignored
+     * and paths containing '.' or '..' segments (also in percent-encoded form) are rejected.
+     *
+     * @param path the request path carried in the websocket frame
+     * @param base the path of the websocket upgrade request
+     * @return true if the path is the base path or lies beneath it
+     */
+    public static boolean isPathWithin(String path, String base) {
+        if (path == null || base == null) {
+            return false;
+        }
+        int q = path.indexOf('?');
+        String p = q >= 0 ? path.substring(0, q) : path;
+        for (String segment : p.split("/")) {
+            int sc = segment.indexOf(';');
+            String s = (sc >= 0 ? segment.substring(0, sc) : segment)
+                .toLowerCase(Locale.ROOT).replace("%2e", ".");
+            if (".".equals(s) || "..".equals(s)) {
+                return false;
+            }
+        }
+        if (base.endsWith("/")) {
+            return p.startsWith(base);
+        }
+        return p.equals(base) || p.startsWith(base + "/") || p.startsWith(base + ";");
     }
 
     private static class ByteArrayBuilder {
