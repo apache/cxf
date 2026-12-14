@@ -24,7 +24,6 @@ import java.io.IOException;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
 
-import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufInputStream;
 import io.netty.handler.codec.http.HttpContent;
 
@@ -32,11 +31,9 @@ import io.netty.handler.codec.http.HttpContent;
 public class NettyServletInputStream extends ServletInputStream {
 
     private final ByteBufInputStream in;
-    private final ByteBuf byteBuf;
 
     public NettyServletInputStream(HttpContent httpContent) {
-        this.byteBuf = httpContent.content();
-        this.in = new ByteBufInputStream(byteBuf);
+        this.in = new ByteBufInputStream(httpContent.content());
     }
 
     @Override
@@ -54,9 +51,13 @@ public class NettyServletInputStream extends ServletInputStream {
         return this.in.read(buf, offset, len);
     }
 
+    @Override
     public void close() throws IOException {
-        // we need to release the ByteBufInputStream
-        byteBuf.release();
+        // The underlying request (and so this ByteBuf) is owned and released by
+        // NettyHttpServletHandler once the request has been processed, so it must not
+        // be released here: doing so would lead to a double release (or a release
+        // before the request processing has completed). Closing is idempotent.
+        in.close();
     }
 
     @Override
