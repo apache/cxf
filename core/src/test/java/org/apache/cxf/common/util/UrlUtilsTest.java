@@ -106,4 +106,38 @@ public class UrlUtilsTest {
         assertNull(UrlUtils.normalizePath("/a\\b"));
         assertNull(UrlUtils.normalizePath("/a\0b"));
     }
+
+    @Test
+    public void testNormalizeRawPath() {
+        // safe paths are returned unchanged
+        assertEquals("/", UrlUtils.normalizeRawPath("/"));
+        assertEquals("", UrlUtils.normalizeRawPath(""));
+        assertEquals("/a/b", UrlUtils.normalizeRawPath("/a/b"));
+        assertEquals("//a//b/", UrlUtils.normalizeRawPath("//a//b/"));
+        assertEquals("/a;v=1/b;x=y", UrlUtils.normalizeRawPath("/a;v=1/b;x=y"));
+        assertEquals("/a/b?c=d", UrlUtils.normalizeRawPath("/a/b?c=d"));
+        assertEquals("/a%20b/c%2Fd", UrlUtils.normalizeRawPath("/a%20b/c%2Fd"));
+        assertEquals("/a/...", UrlUtils.normalizeRawPath("/a/..."));
+        assertEquals("/a/.b/c.", UrlUtils.normalizeRawPath("/a/.b/c."));
+        // the query string is not checked
+        assertEquals("/a?p=../b&q=%5C%00", UrlUtils.normalizeRawPath("/a?p=../b&q=%5C%00"));
+
+        assertNull(UrlUtils.normalizeRawPath(null));
+        assertNull(UrlUtils.normalizeRawPath("/a/./b"));
+        assertNull(UrlUtils.normalizeRawPath("/a/../b"));
+        assertNull(UrlUtils.normalizeRawPath(".."));
+        assertNull(UrlUtils.normalizeRawPath("/a/.."));
+        assertNull(UrlUtils.normalizeRawPath("/a/..?b=c"));
+        assertNull(UrlUtils.normalizeRawPath("/a/%2e%2e/b"));
+        assertNull(UrlUtils.normalizeRawPath("/a/%2E%2e/b"));
+        assertNull(UrlUtils.normalizeRawPath("/a/.%2E/b"));
+        assertNull(UrlUtils.normalizeRawPath("/a/%2e/b"));
+        assertNull(UrlUtils.normalizeRawPath("/a/..;x=y/b"));
+        assertNull(UrlUtils.normalizeRawPath("/a/%2e%2e;x=y/b"));
+        assertNull(UrlUtils.normalizeRawPath("/a\\b"));
+        assertNull(UrlUtils.normalizeRawPath("/a%5cb"));
+        assertNull(UrlUtils.normalizeRawPath("/a%5Cb"));
+        assertNull(UrlUtils.normalizeRawPath("/a\0b"));
+        assertNull(UrlUtils.normalizeRawPath("/a%00b"));
+    }
 }
