@@ -105,7 +105,10 @@ public final class CompressionUtils {
             ByteArrayOutputStream deflatedToken = new ByteArrayOutputStream();
             while (!compresser.finished()) {
                 int compressedDataLength = compresser.deflate(buffer);
-                deflatedToken.write(buffer, 0, compressedDataLength);
+                // deflate can return 0 before the stream is finished, so keep going until finished()
+                if (compressedDataLength > 0) {
+                    deflatedToken.write(buffer, 0, compressedDataLength);
+                }
             }
             return deflatedToken.toByteArray();
         } finally {
