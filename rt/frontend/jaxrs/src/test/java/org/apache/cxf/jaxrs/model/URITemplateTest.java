@@ -836,10 +836,29 @@ public class URITemplateTest {
     }
 
     @Test(timeout = 1000)
+    public void testAdjacentVariablesWithEncodedLiterals() {
+        URITemplate t = new URITemplate("/{a}[{b}[{c}[{d}.json");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertTrue(t.match("/" + "a%5B".repeat(300) + ".json", values));
+        assertEquals("a", values.getFirst("a"));
+        assertEquals("a", values.getFirst("b"));
+        assertEquals("a", values.getFirst("c"));
+        assertEquals("a%5B".repeat(297), values.getFirst("d"));
+        assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
+    }
+
+    @Test(timeout = 1000)
     public void testAdjacentVariablesWithLiteralsNoMatch() {
         URITemplate t = new URITemplate("/{a}-{b}-{c}-{d}.json");
         MultivaluedMap<String, String> values = new MetadataMap<>();
         assertFalse(t.match("/" + "a-".repeat(300) + ".jsonp", values));
+    }
+    
+    @Test(timeout = 1000)
+    public void testAdjacentVariablesWithEncodedLiteralsNoMatch() {
+        URITemplate t = new URITemplate("/{a}[{b}[{c}[{d}.json");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertFalse(t.match("/" + "a%5B".repeat(300) + ".jsonp", values));
     }
 
     @Test(timeout = 1000)
@@ -893,7 +912,7 @@ public class URITemplateTest {
 
     @Test
     public void testAdjacentVariablesWithSpecialCharacters() {
-        final char[] separators = new char[] {'/', ':', '_', '-', '!', '+', '(', ')'};
+        final char[] separators = new char[] {'/', ':', '_', '-', '!', '+', '(', ')', '.'};
         for (char c: separators) {
             URITemplate t = new URITemplate("/{name}" + c + "{date}.json");
             MultivaluedMap<String, String> values = new MetadataMap<>();
@@ -903,10 +922,10 @@ public class URITemplateTest {
             assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
         }
     }
-    
+
     @Test
     public void testAdjacentVariablesWithSpecialCharactersNoMatch() {
-        final char[] separators = new char[] {'/', ':', '_', '-', '!', '+', '(', ')'};
+        final char[] separators = new char[] {'/', ':', '_', '-', '!', '+', '(', ')', ';', '\\'};
         for (char c: separators) {
             URITemplate t = new URITemplate("/{name}" + c + "{date}.jsonp");
             MultivaluedMap<String, String> values = new MetadataMap<>();
@@ -916,7 +935,7 @@ public class URITemplateTest {
 
     @Test
     public void testAdjacentVariablesWithEcodedCharacters() {
-        final String[] separators = new String[] {"^", "[", "]"};
+        final String[] separators = new String[] {"^", "[", "]", "%"};
         for (String c: separators) {
             URITemplate t = new URITemplate("/{name}" + c + "{date}.json");
             MultivaluedMap<String, String> values = new MetadataMap<>();

@@ -134,7 +134,7 @@ public final class URITemplate {
             final String value = literal.getValue();
             if (!value.contains(SLASH) /* not a path segment */) {
                 // Stop on slash or first literal character match
-                return checkUnconstrainedVariable(index + 1, "([^/" + escape(value.charAt(0)) + "]+?)", false);
+                return checkUnconstrainedVariable(index + 1, "([^/%" + escape(value.charAt(0)) + "]+?)", false);
             } else {
                 return null;
             }
@@ -175,7 +175,7 @@ public final class URITemplate {
     }
 
     private static String escape(char ch) {
-        if (ch == '[' || ch == ']') {
+        if (ch == '[' || ch == ']' || ch == '\\') {
             return "\\" + ch;
         } else {
             return "" + ch;
