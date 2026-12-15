@@ -162,8 +162,8 @@ public final class UrlUtils {
     /**
      * Checks a raw (not yet decoded) URL path, which may carry matrix parameters and a query
      * string. Null is returned if the path part has a "." or ".." segment (also percent-encoded,
-     * and also when followed by matrix parameters), a backslash or a NUL character (also
-     * percent-encoded). The query string is not checked.
+     * and also when followed by matrix parameters introduced by ';' or "%3B"), a backslash or a
+     * NUL character (also percent-encoded). The query string is not checked.
      * <p>
      * Unlike {@link #normalizePath(String)}, which drops "." segments from a decoded path, this
      * method never rewrites the path: a path that passes is returned exactly as given, so the
@@ -183,7 +183,13 @@ public final class UrlUtils {
             return null;
         }
         for (String segment : path.split("/")) {
+            // a segment's name ends at the first matrix delimiter, ';' or its encoded form "%3b",
+            // which some consumers (for example JAX-RS PathSegment decoding) also treat as one
             int sc = segment.indexOf(';');
+            int esc = segment.indexOf("%3b");
+            if (esc >= 0 && (sc < 0 || esc < sc)) {
+                sc = esc;
+            }
             String s = (sc >= 0 ? segment.substring(0, sc) : segment).replace("%2e", ".");
             if (".".equals(s) || "..".equals(s)) {
                 return null;
