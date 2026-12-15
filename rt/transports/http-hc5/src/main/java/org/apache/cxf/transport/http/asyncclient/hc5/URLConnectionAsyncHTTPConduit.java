@@ -705,12 +705,11 @@ public class URLConnectionAsyncHTTPConduit extends URLConnectionHTTPConduit {
         }
 
         protected void closeInputStream() throws IOException {
-            byte[] bytes = new byte[1024];
-            while (inbuf.read(bytes) > 0) {
-                //nothing
+            try {
+                IOUtils.consume(getInputStream(), MAX_DISCARDED_RESPONSE_SIZE);
+            } finally {
+                inbuf.shutdown();
             }
-            inbuf.close();
-            inbuf.shutdown();
         }
 
         protected synchronized InputStream getInputStream() throws IOException {

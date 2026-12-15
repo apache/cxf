@@ -32,6 +32,7 @@ import javax.xml.namespace.QName;
 import javax.xml.transform.Source;
 import javax.xml.transform.stream.StreamSource;
 
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 import jakarta.xml.ws.Dispatch;
@@ -40,6 +41,7 @@ import jakarta.xml.ws.WebServiceException;
 import jakarta.xml.ws.soap.SOAPBinding;
 import org.apache.cxf.Bus;
 import org.apache.cxf.BusFactory;
+import org.apache.cxf.message.Message;
 import org.apache.cxf.transport.http.HTTPException;
 
 import org.junit.After;
@@ -72,6 +74,18 @@ public class AsyncHTTPConduitErrorResponseTest {
         server.setExecutor(executor);
         server.createContext("/", ex -> {
             ex.getRequestBody().readAllBytes();
+            if (ex.getRequestURI().getPath().startsWith("/endless")) {
+                requests.incrementAndGet();
+                writeEndlessBody(ex);
+                return;
+            }
+            if (ex.getRequestURI().getPath().startsWith("/stalled")) {
+                requests.incrementAndGet();
+                ex.sendResponseHeaders(502, 1024);
+                ex.getResponseBody().write('x');
+                ex.getResponseBody().flush();
+                return;
+            }
             // the first body is much larger than the SharedInputBuffer
             String body = requests.incrementAndGet() == 1 ? "x".repeat(1024 * 1024) : "Bad Gateway";
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
@@ -97,13 +111,30 @@ public class AsyncHTTPConduitErrorResponseTest {
 
     @Test(timeout = 30000)
     public void testCallAfterErrorResponseWithLargeBody() {
+        callTwice("/service", null);
+    }
+
+    @Test(timeout = 30000)
+    public void testErrorResponseWithEndlessBody() {
+        callTwice("/endless", null);
+    }
+
+    @Test(timeout = 30000)
+    public void testErrorResponseWithStalledBody() {
+        callTwice("/stalled", 1000L);
+    }
+
+    private void callTwice(String path, Long receiveTimeout) {
         // with a timeout the test method runs in its own thread, the bus has to be set in it
         BusFactory.setThreadDefaultBus(bus);
         Service service = Service.create(SERVICE);
         service.addPort(PORT, SOAPBinding.SOAP11HTTP_BINDING,
-            "http://localhost:" + server.getAddress().getPort() + "/service");
+            "http://localhost:" + server.getAddress().getPort() + path);
         Dispatch<Source> dispatch = service.createDispatch(PORT, Source.class, Service.Mode.PAYLOAD);
         dispatch.getRequestContext().put(AsyncHTTPConduit.USE_ASYNC, Boolean.TRUE);
+        if (receiveTimeout != null) {
+            dispatch.getRequestContext().put(Message.RECEIVE_TIMEOUT, receiveTimeout);
+        }
 
         for (int call = 1; call <= 2; call++) {
             try {
@@ -115,5 +146,20 @@ public class AsyncHTTPConduitErrorResponseTest {
             }
         }
         assertEquals(2, requests.get());
+    }
+
+    private static void writeEndlessBody(HttpExchange ex) throws IOException {
+        byte[] chunk = new byte[8192];
+        ex.sendResponseHeaders(502, 0);
+        try (OutputStream os = ex.getResponseBody()) {
+            while (true) {
+                os.write(chunk);
+                os.flush();
+                // slow, so that a too high limit times out
+                Thread.sleep(10);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

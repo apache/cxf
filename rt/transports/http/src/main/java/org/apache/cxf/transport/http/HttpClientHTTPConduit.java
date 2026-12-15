@@ -1349,7 +1349,8 @@ public class HttpClientHTTPConduit extends URLConnectionHTTPConduit {
 
         @Override
         protected void closeInputStream() throws IOException {
-            InputStream is = getInputStream();
+            // not getInputStream(): it may block until the first byte of the body is received
+            InputStream is = getResponse().body();
             if (is != null) {
                 is.close();
             }
