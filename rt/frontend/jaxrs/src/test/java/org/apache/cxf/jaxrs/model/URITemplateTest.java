@@ -945,4 +945,22 @@ public class URITemplateTest {
             assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
         }
     }
+
+    @Test
+    public void testAdjacentVariablesVarious() {
+        final String[][] params = new String[][] {
+            {"/{a}-v{b}", "/my-lib-v1.0", "my-lib", "1.0"},
+            {"/{a}-{b}.json", "/John%20Smith-2024.json", "John%20Smith", "2024"},
+            {"/{a}-{b}.json", "/caf%C3%A9-1.json", "caf%C3%A9", "1"}
+        };
+        
+        for (int i = 0; i < params.length; ++i) {
+            URITemplate t = new URITemplate(params[i][0]);
+            MultivaluedMap<String, String> values = new MetadataMap<>();
+            assertTrue(t.match(params[i][1], values));
+            assertEquals(params[i][2], values.getFirst("a"));
+            assertEquals(params[i][3], values.getFirst("b"));
+            assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
+        }
+    }
 }

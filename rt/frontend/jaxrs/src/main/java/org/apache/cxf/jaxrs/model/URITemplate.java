@@ -133,8 +133,10 @@ public final class URITemplate {
             final Literal literal = (Literal) chunk;
             final String value = literal.getValue();
             if (!value.contains(SLASH) /* not a path segment */) {
-                // Stop on slash or first literal character match
-                return checkUnconstrainedVariable(index + 1, "([^/%" + escape(value.charAt(0)) + "]+?)", false);
+                // Stop on slash or exact literal match
+                return checkUnconstrainedVariable(index + 1, 
+                    "((?>(?:(?!%s)[^/])+))".formatted(Pattern.quote(HttpUtils.pathEncode(value))), 
+                        false);
             } else {
                 return null;
             }
@@ -172,14 +174,6 @@ public final class URITemplate {
      */
     public List<String> getCustomVariables() {
         return Collections.unmodifiableList(customVariables);
-    }
-
-    private static String escape(char ch) {
-        if (ch == '[' || ch == ']' || ch == '\\') {
-            return "\\" + ch;
-        } else {
-            return "" + ch;
-        }
     }
 
     private static String escapeCharacters(String expression) {
