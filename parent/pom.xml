@@ -259,7 +259,7 @@
         <cxf.dom4j.bundle.version>2.1.3_1</cxf.dom4j.bundle.version>
         <cxf.fastinfoset.bundle.version>1.2.18_1</cxf.fastinfoset.bundle.version>
         <cxf.felix.configadmin.version>1.2.4</cxf.felix.configadmin.version>
-        <cxf.istack.version>4.2.0</cxf.istack.version>
+        <cxf.istack.version>4.2.1</cxf.istack.version>
         <cxf.jakarta.angus.mail.version>2.0.5</cxf.jakarta.angus.mail.version>
         <cxf.jakarta.angus.activation.version>2.0.3</cxf.jakarta.angus.activation.version>
         <cxf.jasypt.bundle.version>1.9.3_1</cxf.jasypt.bundle.version>
@@ -805,7 +805,7 @@
             <dependency>
                 <groupId>com.sun.xml.fastinfoset</groupId>
                 <artifactId>FastInfoset</artifactId>
-                <version>2.1.1</version>
+                <version>2.1.2</version>
                 <exclusions>
                     <exclusion>
                         <groupId>javax.xml</groupId>
