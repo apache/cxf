@@ -371,7 +371,7 @@ public final class IOUtils {
 
     /**
      * Load the InputStream into memory and return a ByteArrayInputStream that
-     * represents it. Closes the in stream.
+     * represents it. Closes the in stream, also when reading from it fails.
      *
      * @param in
      * @throws IOException

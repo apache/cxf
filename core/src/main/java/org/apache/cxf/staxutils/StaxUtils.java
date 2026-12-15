@@ -636,9 +636,15 @@ public final class StaxUtils {
         XMLStreamReader reader = createXMLStreamReader(source);
         try {
             copy(reader, writer);
-        } finally {
-            reader.close();
+        } catch (XMLStreamException | RuntimeException | Error e) {
+            try {
+                reader.close();
+            } catch (XMLStreamException closeEx) {
+                e.addSuppressed(closeEx);
+            }
+            throw e;
         }
+        reader.close();
     }
 
     public static Document copy(Document doc)
@@ -667,11 +673,8 @@ public final class StaxUtils {
     public static void copy(XMLStreamReader reader, OutputStream os)
         throws XMLStreamException {
         XMLStreamWriter xsw = StaxUtils.createXMLStreamWriter(os);
-        try {
-            StaxUtils.copy(reader, xsw);
-        } finally {
-            xsw.close();
-        }
+        StaxUtils.copy(reader, xsw);
+        xsw.close();
     }
 
     public static void writeTo(Node node, OutputStream os) throws XMLStreamException {

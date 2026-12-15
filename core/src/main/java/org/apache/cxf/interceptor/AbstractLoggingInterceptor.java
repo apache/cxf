@@ -234,9 +234,15 @@ public abstract class AbstractLoggingInterceptor extends AbstractPhaseIntercepto
         xwriter = new PrettyPrintXMLStreamWriter(xwriter, 2);
         try {
             StaxUtils.copy(new StreamSource(new StringReader(stringWriter.getBuffer().toString())), xwriter);
-        } finally {
-            xwriter.close();
+        } catch (XMLStreamException | RuntimeException | Error e) {
+            try {
+                xwriter.close();
+            } catch (XMLStreamException closeEx) {
+                e.addSuppressed(closeEx);
+            }
+            throw e;
         }
+        xwriter.close();
 
         String result = swriter.toString();
         if (result.length() < limit || limit == -1) {
