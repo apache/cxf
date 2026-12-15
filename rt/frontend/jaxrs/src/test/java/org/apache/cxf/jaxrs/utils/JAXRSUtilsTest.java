@@ -40,6 +40,7 @@ import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.ws.rs.Encoded;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.WebApplicationException;
@@ -1561,9 +1562,7 @@ public class JAXRSUtilsTest {
     @Test
     public void testRegexPathParamWithLeadingSlash() throws Exception {
         URITemplate template = new URITemplate("/.well-known/oauth-protected-resource{suffix:(/.*)?}");
-        Method m = LeadingSlashResource.class.getMethod("get", String.class, List.class);
-        OperationResourceInfo ori =
-            new OperationResourceInfo(m, new ClassResourceInfo(LeadingSlashResource.class));
+        OperationResourceInfo ori = leadingSlashOperation();
 
         for (String suffix : new String[] {"/mcp", "/a/b", "/"}) {
             MultivaluedMap<String, String> values = new MetadataMap<>();
@@ -1577,6 +1576,30 @@ public class JAXRSUtilsTest {
             assertEquals("List<String> @PathParam", List.of(suffix), params.get(1));
             assertEquals("UriInfo", suffix, new UriInfoImpl(message).getPathParameters().getFirst("suffix"));
         }
+    }
+
+    @Test
+    public void testRegexPathParamWithMatrixParameters() throws Exception {
+        OperationResourceInfo ori = leadingSlashOperation();
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        String suffix = "/a%3Bb;x=1/c%2Fd;y=2";
+        values.add("suffix", suffix);
+
+        List<Object> params = JAXRSUtils.processParameters(ori, values, createMessage());
+        assertEquals("/a;b/c/d", params.get(0));
+        assertEquals(List.of("/a;b/c/d"), params.get(1));
+        assertEquals("/a%3Bb/c%2Fd", params.get(2));
+
+        Message message = createMessage();
+        message.put("ignore.matrix.parameters", true);
+        params = JAXRSUtils.processParameters(ori, values, message);
+        assertEquals("/a;b;x=1/c/d;y=2", params.get(0));
+        assertEquals(suffix, params.get(2));
+    }
+
+    private static OperationResourceInfo leadingSlashOperation() throws NoSuchMethodException {
+        Method m = LeadingSlashResource.class.getMethod("get", String.class, List.class, String.class);
+        return new OperationResourceInfo(m, new ClassResourceInfo(LeadingSlashResource.class));
     }
 
     @Test
@@ -2179,7 +2202,8 @@ public class JAXRSUtilsTest {
     public static class LeadingSlashResource {
         @GET
         public String get(@PathParam("suffix") String suffix,
-                          @PathParam("suffix") List<String> suffixes) {
+                          @PathParam("suffix") List<String> suffixes,
+                          @Encoded @PathParam("suffix") String encodedSuffix) {
             return suffix;
         }
     }
