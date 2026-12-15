@@ -951,7 +951,10 @@ public class URITemplateTest {
         final String[][] params = new String[][] {
             {"/{a}-v{b}", "/my-lib-v1.0", "my-lib", "1.0"},
             {"/{a}-{b}.json", "/John%20Smith-2024.json", "John%20Smith", "2024"},
-            {"/{a}-{b}.json", "/caf%C3%A9-1.json", "caf%C3%A9", "1"}
+            {"/{a}-{b}.json", "/caf%C3%A9-1.json", "caf%C3%A9", "1"},
+            {"/{a}-{b}", "/-1-2", "-1", "2"},
+            {"/{a}-{b}", "/---1-2", "-", "-1-2"},
+            {"/{a}.{b}", "/.htaccess.txt", ".htaccess", "txt"}
         };
         
         for (int i = 0; i < params.length; ++i) {

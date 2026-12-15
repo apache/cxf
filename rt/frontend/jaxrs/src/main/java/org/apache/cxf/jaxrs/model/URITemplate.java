@@ -124,8 +124,6 @@ public final class URITemplate {
         if (chunk instanceof Variable || !checkAdjacent) {
             if (chunk instanceof Variable) {
                 return ((Variable)chunk).getPattern() == null ? pattern : null;
-            } else {
-                return null;
             }
         } else if (chunk instanceof Literal && checkAdjacent) {
             // Continue looking for patterns like {a}-{b}-{c}, path separator ends
@@ -134,15 +132,12 @@ public final class URITemplate {
             final String value = literal.getValue();
             if (!value.contains(SLASH) /* not a path segment */) {
                 // Stop on slash or exact literal match
-                return checkUnconstrainedVariable(index + 1, 
-                    "((?>(?:(?!%s)[^/])+))".formatted(Pattern.quote(HttpUtils.pathEncode(value))), 
-                        false);
-            } else {
-                return null;
+                final String quoted = Pattern.quote(HttpUtils.encodePartiallyEncoded(value, false));
+                return checkUnconstrainedVariable(index + 1, "([^/](?>(?:(?!%s)[^/])+)*)".formatted(quoted), false);
             }
-        } else {
-            return null;
-        }
+        } 
+
+        return null;
     }
 
     public String getLiteralChars() {
