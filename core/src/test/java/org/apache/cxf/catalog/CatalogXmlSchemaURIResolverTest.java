@@ -20,37 +20,49 @@ package org.apache.cxf.catalog;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Field;
-
-import org.xml.sax.InputSource;
 
 import org.apache.cxf.Bus;
-import org.apache.cxf.transport.TransportURIResolver;
+import org.apache.cxf.message.Message;
+import org.apache.cxf.service.model.EndpointInfo;
+import org.apache.cxf.transport.Conduit;
+import org.apache.cxf.transport.ConduitInitiator;
+import org.apache.cxf.transport.ConduitInitiatorManager;
 import org.apache.ws.commons.schema.XmlSchemaException;
 
 import org.junit.Test;
 
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class CatalogXmlSchemaURIResolverTest {
 
     @Test
     public void testResolveEntityClosesStreamOnReadFailure() throws Exception {
         final FailingInputStream failing = new FailingInputStream();
-        CatalogXmlSchemaURIResolver resolver = new CatalogXmlSchemaURIResolver(mock(Bus.class));
-        Field field = CatalogXmlSchemaURIResolver.class.getDeclaredField("resolver");
-        field.setAccessible(true);
-        field.set(resolver, new TransportURIResolver(mock(Bus.class)) {
-            @Override
-            public InputSource resolve(String curUri, String baseUri) {
-                return new InputSource(failing);
-            }
-        });
+        final String location = "test://example.com/failing.xsd";
 
+        Bus bus = mock(Bus.class);
+        when(bus.getExtension(OASISCatalogManager.class)).thenReturn(mock(OASISCatalogManager.class));
+
+        ConduitInitiatorManager manager = mock(ConduitInitiatorManager.class);
+        ConduitInitiator initiator = mock(ConduitInitiator.class);
+        Conduit conduit = mock(Conduit.class);
+        when(bus.getExtension(ConduitInitiatorManager.class)).thenReturn(manager);
+        when(manager.getConduitInitiatorForUri(location)).thenReturn(initiator);
+        when(initiator.getConduit(any(EndpointInfo.class), any(Bus.class))).thenReturn(conduit);
+        doAnswer(invocation -> {
+            Message message = invocation.getArgument(0);
+            message.getExchange().put(InputStream.class, failing);
+            return null;
+        }).when(conduit).prepare(any(Message.class));
+
+        CatalogXmlSchemaURIResolver resolver = new CatalogXmlSchemaURIResolver(bus);
         XmlSchemaException ex = assertThrows(XmlSchemaException.class,
-            () -> resolver.resolveEntity(null, "http://example.com/failing.xsd", null));
+            () -> resolver.resolveEntity(null, location, null));
 
         assertTrue(ex.getCause() instanceof IOException);
         assertTrue(failing.isClosed());

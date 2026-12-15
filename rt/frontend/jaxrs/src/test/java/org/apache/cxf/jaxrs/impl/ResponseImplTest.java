@@ -334,7 +334,7 @@ public class ResponseImplTest {
 
         assertThrows(ResponseProcessingException.class, r::bufferEntity);
         assertTrue(failing.isClosed());
-        // a second attempt must fail instead of returning the partially read data
+        // the stream was closed by the failed attempt, so a retry cannot return truncated data
         assertThrows(ResponseProcessingException.class, r::bufferEntity);
         r.close();
     }
@@ -899,11 +899,46 @@ public class ResponseImplTest {
     }
 
     private static final class FailingInputStream extends InputStream {
+        private static final byte[] DATA = "partial".getBytes(StandardCharsets.US_ASCII);
+        private int pos;
+        private boolean failed;
         private boolean closed;
 
         @Override
         public int read() throws IOException {
-            throw new IOException("read failed");
+            if (closed) {
+                throw new IOException("Stream closed");
+            }
+            if (pos == 3 && !failed) {
+                failed = true;
+                throw new IOException("read failed after partial data");
+            }
+            if (pos >= DATA.length) {
+                return -1;
+            }
+            return DATA[pos++];
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            if (closed) {
+                throw new IOException("Stream closed");
+            }
+            if (len == 0) {
+                return 0;
+            }
+            if (pos == 3 && !failed) {
+                failed = true;
+                throw new IOException("read failed after partial data");
+            }
+            if (pos >= DATA.length) {
+                return -1;
+            }
+            int limit = failed ? DATA.length : 3;
+            int n = Math.min(len, limit - pos);
+            System.arraycopy(DATA, pos, b, off, n);
+            pos += n;
+            return n;
         }
 
         @Override
