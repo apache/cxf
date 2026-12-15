@@ -32,6 +32,8 @@
     </parent>
     <properties>
         <cxf.module.name>org.apache.cxf.transport.http.hc5</cxf.module.name>
+        <!-- the default of 1 GB is too much for AsyncHTTPConduitErrorResponseTest -->
+        <cxf.surefire.fork.vmargs.extra>-Dorg.apache.cxf.binary-max-size=65536</cxf.surefire.fork.vmargs.extra>
     </properties>
     <dependencies>
         <dependency>

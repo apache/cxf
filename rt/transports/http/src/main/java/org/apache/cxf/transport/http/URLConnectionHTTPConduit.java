@@ -358,7 +358,7 @@ public class URLConnectionHTTPConduit extends HTTPConduit {
             }
             if (ins != null) {
                 try {
-                    IOUtils.consume(ins, MAX_DISCARDED_RESPONSE_SIZE);
+                    IOUtils.consume(ins, IOUtils.DEFAULT_BINARY_MAX_SIZE);
                 } catch (IOException ex) {
                     // Draining is only done so the connection might be reused, so a failure here
                     // (for example the stream was already closed) should not fail the invocation

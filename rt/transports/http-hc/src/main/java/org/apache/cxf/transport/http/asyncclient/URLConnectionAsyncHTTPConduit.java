@@ -695,7 +695,7 @@ public class URLConnectionAsyncHTTPConduit extends URLConnectionHTTPConduit {
 
         protected void closeInputStream() throws IOException {
             try {
-                IOUtils.consume(getInputStream(), MAX_DISCARDED_RESPONSE_SIZE);
+                IOUtils.consume(getInputStream(), IOUtils.DEFAULT_BINARY_MAX_SIZE);
             } finally {
                 inbuf.shutdown();
             }

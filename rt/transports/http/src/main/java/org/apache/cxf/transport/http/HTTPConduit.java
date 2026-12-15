@@ -194,11 +194,6 @@ public abstract class HTTPConduit
     protected static final Set<String> KNOWN_HTTP_VERBS_WITH_NO_CONTENT =
         new HashSet<>(Arrays.asList(new String[]{"GET", "HEAD", "OPTIONS", "TRACE"}));
 
-    /**
-     * How much of an unread response body is consumed, so that the connection might be reused.
-     */
-    protected static final int MAX_DISCARDED_RESPONSE_SIZE = 64 * 1024;
-
     protected static final String HTTP_VERSION = SystemPropertyAction.getPropertyOrNull(FORCE_HTTP_VERSION);
 
     private static final Collection<Integer> DEFAULT_SERVICE_NOT_AVAILABLE_ON_HTTP_STATUS_CODES =

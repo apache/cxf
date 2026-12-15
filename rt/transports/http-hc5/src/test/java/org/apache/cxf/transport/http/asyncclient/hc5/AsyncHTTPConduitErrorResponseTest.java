@@ -55,6 +55,7 @@ import static org.junit.Assert.fail;
 /**
  * HTTPConduit does not read the body of an error response other than 500. When the body did not fit into
  * the SharedInputBuffer, the I/O dispatcher stayed blocked and every later call on it hung.
+ * The tests need a low org.apache.cxf.binary-max-size, it is set in the pom.xml of this module.
  */
 public class AsyncHTTPConduitErrorResponseTest {
     private static final QName SERVICE = new QName("urn:test", "Service");
