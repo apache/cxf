@@ -121,10 +121,8 @@ public final class URITemplate {
             return null;
         }
         UriChunk chunk = uriChunks.get(index);
-        if (chunk instanceof Variable || !checkAdjacent) {
-            if (chunk instanceof Variable) {
-                return ((Variable)chunk).getPattern() == null ? pattern : null;
-            }
+        if (chunk instanceof Variable) {
+            return ((Variable)chunk).getPattern() == null ? pattern : null;
         } else if (chunk instanceof Literal && checkAdjacent) {
             // Continue looking for patterns like {a}-{b}-{c}, path separator ends
             // the lookup right away
