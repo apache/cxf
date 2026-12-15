@@ -119,6 +119,8 @@ public class UrlUtilsTest {
         assertEquals("/a%20b/c%2Fd", UrlUtils.normalizeRawPath("/a%20b/c%2Fd"));
         assertEquals("/a/...", UrlUtils.normalizeRawPath("/a/..."));
         assertEquals("/a/.b/c.", UrlUtils.normalizeRawPath("/a/.b/c."));
+        assertEquals("/a/b%3Bc", UrlUtils.normalizeRawPath("/a/b%3Bc"));
+        assertEquals("/a/..b%3B..", UrlUtils.normalizeRawPath("/a/..b%3B.."));
         // the query string is not checked
         assertEquals("/a?p=../b&q=%5C%00", UrlUtils.normalizeRawPath("/a?p=../b&q=%5C%00"));
 
@@ -134,6 +136,11 @@ public class UrlUtilsTest {
         assertNull(UrlUtils.normalizeRawPath("/a/%2e/b"));
         assertNull(UrlUtils.normalizeRawPath("/a/..;x=y/b"));
         assertNull(UrlUtils.normalizeRawPath("/a/%2e%2e;x=y/b"));
+        assertNull(UrlUtils.normalizeRawPath("/a/..%3Bx/b"));
+        assertNull(UrlUtils.normalizeRawPath("/a/%2e%2e%3bx/b"));
+        assertNull(UrlUtils.normalizeRawPath("/a/.%3Bx/b"));
+        assertNull(UrlUtils.normalizeRawPath("/a/..%3B"));
+        assertNull(UrlUtils.normalizeRawPath("/a/..%3Bx;y=z/b"));
         assertNull(UrlUtils.normalizeRawPath("/a\\b"));
         assertNull(UrlUtils.normalizeRawPath("/a%5cb"));
         assertNull(UrlUtils.normalizeRawPath("/a%5Cb"));
