@@ -22,6 +22,7 @@ package org.apache.cxf.helpers;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.PushbackInputStream;
 
@@ -73,5 +74,30 @@ public class IOUtilsTest {
         String expectedMessage = "The destinationFile is required";
         String actualMessage = exception.getMessage();
         assertTrue(actualMessage.contains(expectedMessage));
+    }
+
+    @Test
+    public void testLoadIntoBAISClosesStreamOnReadFailure() {
+        FailingInputStream failing = new FailingInputStream();
+        assertThrows(IOException.class, () -> IOUtils.loadIntoBAIS(failing));
+        assertTrue(failing.isClosed());
+    }
+
+    private static final class FailingInputStream extends InputStream {
+        private boolean closed;
+
+        @Override
+        public int read() throws IOException {
+            throw new IOException("read failed");
+        }
+
+        @Override
+        public void close() {
+            closed = true;
+        }
+
+        boolean isClosed() {
+            return closed;
+        }
     }
 }

@@ -327,6 +327,19 @@ public class ResponseImplTest {
     }
 
     @Test
+    public void testBufferEntityClosesStreamOnReadFailure() {
+        ResponseImpl r = new ResponseImpl(200);
+        FailingInputStream failing = new FailingInputStream();
+        r.setEntity(failing, null);
+
+        assertThrows(ResponseProcessingException.class, r::bufferEntity);
+        assertTrue(failing.isClosed());
+        // a second attempt must fail instead of returning the partially read data
+        assertThrows(ResponseProcessingException.class, r::bufferEntity);
+        r.close();
+    }
+
+    @Test
     public void testGetHeaderString() {
         ResponseImpl ri = new ResponseImpl(200);
         MetadataMap<String, Object> meta = new MetadataMap<>();
@@ -883,5 +896,23 @@ public class ResponseImplTest {
             return bean.get();
         }
 
+    }
+
+    private static final class FailingInputStream extends InputStream {
+        private boolean closed;
+
+        @Override
+        public int read() throws IOException {
+            throw new IOException("read failed");
+        }
+
+        @Override
+        public void close() {
+            closed = true;
+        }
+
+        boolean isClosed() {
+            return closed;
+        }
     }
 }
