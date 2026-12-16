@@ -47,7 +47,8 @@ public class NettyServletResponse implements HttpServletResponse {
 
     private PrintWriter writer;
 
-    private boolean responseCommited;
+    // volatile: the response may be checked from another thread once it has been sent
+    private volatile boolean responseCommited;
 
     public NettyServletResponse(HttpResponse response) {
         this.originalResponse = response;
@@ -170,7 +171,9 @@ public class NettyServletResponse implements HttpServletResponse {
 
     /**
      * Completes the response, just before it is sent: anything written by the writer is flushed,
-     * and nothing can be written to the response any more.
+     * and nothing can be written to the response any more. Later writes to the output stream fail
+     * with an IOException; later writes through the writer are dropped, and reported by
+     * {@link PrintWriter#checkError()} only, as PrintWriter does not throw IOExceptions.
      */
     public void complete() {
         this.writer.flush();

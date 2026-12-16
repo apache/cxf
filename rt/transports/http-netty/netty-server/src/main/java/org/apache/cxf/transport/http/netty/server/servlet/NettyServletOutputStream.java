@@ -67,6 +67,9 @@ public class NettyServletOutputStream extends ServletOutputStream {
     }
 
     public synchronized void resetBuffer() {
+        if (completed) {
+            throw new IllegalStateException("The response has already been sent, its buffer cannot be reset");
+        }
         this.out.buffer().clear();
     }
 
@@ -81,7 +84,10 @@ public class NettyServletOutputStream extends ServletOutputStream {
     /**
      * Marks the response as complete, just before it is sent. The Netty server does not support
      * asynchronous responses: the response is sent once the request has been processed, and any
-     * later write fails instead of writing to a buffer that has been (or is being) sent and released.
+     * later write to this stream fails with an IOException (and a later resetBuffer() with an
+     * IllegalStateException) instead of using a buffer that has been (or is being) sent and released.
+     * Note that a later write through the response's PrintWriter is dropped without an exception:
+     * PrintWriter swallows the IOException, and only reports it through checkError().
      */
     public synchronized void complete() {
         this.completed = true;

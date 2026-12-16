@@ -20,6 +20,7 @@
 package org.apache.cxf.transport.http.netty.server.servlet;
 
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 
 import jakarta.servlet.ServletOutputStream;
@@ -32,6 +33,7 @@ import io.netty.handler.codec.http.HttpVersion;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -54,6 +56,41 @@ public class NettyServletOutputStreamTest {
         assertThrows(IOException.class, () -> out.write(new byte[] {'x'}, 0, 1));
         // flushing a completed response is harmless
         out.flush();
+
+        assertEquals("<a/>", response.content().toString(StandardCharsets.UTF_8));
+        response.release();
+    }
+
+    @Test
+    public void testWriterWritesAreDroppedOnceCompleted() throws Exception {
+        final FullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK);
+        final NettyServletResponse servletResponse = new NettyServletResponse(response);
+        final PrintWriter writer = servletResponse.getWriter();
+        writer.print("<a/>");
+        servletResponse.complete();
+        assertFalse(writer.checkError());
+
+        // PrintWriter swallows the IOException: the write is dropped and reported by checkError()
+        writer.print("x");
+        assertTrue(writer.checkError());
+
+        assertEquals("<a/>", response.content().toString(StandardCharsets.UTF_8));
+        response.release();
+    }
+
+    @Test
+    public void testResetBufferFailsOnceCompleted() throws Exception {
+        final FullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK);
+        final NettyServletResponse servletResponse = new NettyServletResponse(response);
+        final ServletOutputStream out = servletResponse.getOutputStream();
+        out.write("<a/>".getBytes(StandardCharsets.UTF_8));
+        final NettyServletOutputStream nettyOut = (NettyServletOutputStream) out;
+        servletResponse.complete();
+
+        assertThrows(IllegalStateException.class, servletResponse::resetBuffer);
+        assertThrows(IllegalStateException.class, servletResponse::reset);
+        // even when the response's own committed check is bypassed, the buffer cannot be cleared
+        assertThrows(IllegalStateException.class, nettyOut::resetBuffer);
 
         assertEquals("<a/>", response.content().toString(StandardCharsets.UTF_8));
         response.release();
