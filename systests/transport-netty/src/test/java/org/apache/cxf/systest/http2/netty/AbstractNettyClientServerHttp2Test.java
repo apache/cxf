@@ -108,8 +108,12 @@ public abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClie
             .get();
 
         assertThat(response.getStatus(), equalTo(200));
-        assertEquals("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
-            + "<Book><id>1</id><name>Book1</name></Book>", response.readEntity(String.class));
+        final StringBuilder expected = new StringBuilder();
+        for (int i = 1; i <= 5; i++) {
+            expected.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
+                .append("<Book><id>").append(i).append("</id><name>Book").append(i).append("</name></Book>");
+        }
+        assertEquals(expected.toString(), response.readEntity(String.class));
 
         client.close();
     }

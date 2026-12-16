@@ -168,6 +168,16 @@ public class NettyServletResponse implements HttpServletResponse {
         this.responseCommited = true;
     }
 
+    /**
+     * Completes the response, just before it is sent: anything written by the writer is flushed,
+     * and nothing can be written to the response any more.
+     */
+    public void complete() {
+        this.writer.flush();
+        this.outputStream.complete();
+        this.responseCommited = true;
+    }
+
     @Override
     public int getBufferSize() {
         return this.outputStream.getBufferSize();

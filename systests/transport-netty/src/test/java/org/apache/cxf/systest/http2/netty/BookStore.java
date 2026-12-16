@@ -20,8 +20,6 @@
 package org.apache.cxf.systest.http2.netty;
 
 import java.io.IOException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -34,8 +32,6 @@ import org.apache.cxf.jaxrs.ext.TRACE;
 
 @Path("/web/bookstore")
 public class BookStore {
-    private static ExecutorService executor = Executors.newSingleThreadExecutor();
-
     @GET
     @Path("/booknames")
     @Produces("text/plain")
@@ -56,20 +52,11 @@ public class BookStore {
     public StreamingResponse<Book> getBookStream() {
         return new StreamingResponse<Book>() {
             public void writeTo(final StreamingResponse.Writer<Book> out) throws IOException {
-                out.write(new Book("Book1", 1));
-                executor.execute(new Runnable() {
-                    public void run() {
-                        try {
-                            for (int i = 2; i <= 5; i++) {
-                                Thread.sleep(500);
-                                out.write(new Book("Book" + i, i));
-                                out.getEntityStream().flush();
-                            }
-                        } catch (Exception e) {
-                            e.printStackTrace();
-                        }
-                    }
-                });
+                // The Netty server does not support asynchronous responses: the response is sent
+                // once this method returns, so every book has to be written before then.
+                for (int i = 1; i <= 5; i++) {
+                    out.write(new Book("Book" + i, i));
+                }
             }
         };
     }

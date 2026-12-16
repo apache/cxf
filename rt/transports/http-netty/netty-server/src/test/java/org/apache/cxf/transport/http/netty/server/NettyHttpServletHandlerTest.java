@@ -19,8 +19,11 @@
 
 package org.apache.cxf.transport.http.netty.server;
 
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -42,6 +45,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
@@ -76,7 +80,7 @@ public class NettyHttpServletHandlerTest {
         contextHandler.addNettyHttpHandler(new NettyHttpHandler(null, false) {
             @Override
             public void handle(String target, HttpServletRequest request, HttpServletResponse response)
-                throws java.io.IOException {
+                throws IOException {
                 try (InputStream in = request.getInputStream()) {
                     assertEquals(BODY, new String(in.readAllBytes(), StandardCharsets.UTF_8));
                 }
@@ -109,6 +113,38 @@ public class NettyHttpServletHandlerTest {
         FullHttpRequest request = newRequest("/test");
         process(contextHandler, request);
         assertEquals(0, request.refCnt());
+    }
+
+    @Test
+    public void testResponseCannotBeWrittenOnceSent() throws Exception {
+        final AtomicReference<OutputStream> responseStream = new AtomicReference<>();
+        NettyHttpContextHandler contextHandler = new NettyHttpContextHandler("/test");
+        contextHandler.addNettyHttpHandler(new NettyHttpHandler(null, false) {
+            @Override
+            public void handle(String target, HttpServletRequest request, HttpServletResponse response)
+                throws IOException {
+                response.setStatus(HttpServletResponse.SC_OK);
+                response.getOutputStream().write(BODY.getBytes(StandardCharsets.UTF_8));
+                // keep the stream, as an asynchronous response would
+                responseStream.set(response.getOutputStream());
+            }
+        });
+
+        NettyHttpServletPipelineFactory pipelineFactory = mock(NettyHttpServletPipelineFactory.class);
+        when(pipelineFactory.getAllChannels())
+            .thenReturn(new DefaultChannelGroup(ImmediateEventExecutor.INSTANCE));
+        when(pipelineFactory.getNettyHttpHandler(anyString())).thenReturn(contextHandler);
+
+        EmbeddedChannel channel = new EmbeddedChannel(new NettyHttpServletHandler(pipelineFactory));
+        channel.writeInbound(newRequest("/test"));
+        FullHttpResponse response = channel.readOutbound();
+        assertNotNull(response);
+        assertEquals(BODY, response.content().toString(StandardCharsets.UTF_8));
+        ReferenceCountUtil.release(response);
+
+        // the response has been sent (and its buffer released): writing to it must fail
+        assertThrows(IOException.class, () -> responseStream.get().write('x'));
+        channel.finishAndReleaseAll();
     }
 
     private static FullHttpRequest newRequest(String uri) {
