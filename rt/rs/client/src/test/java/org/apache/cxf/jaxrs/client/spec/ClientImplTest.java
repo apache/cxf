@@ -18,6 +18,10 @@
  */
 package org.apache.cxf.jaxrs.client.spec;
 
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -35,13 +39,24 @@ import java.util.logging.LogRecord;
 
 import javax.ws.rs.client.Client;
 import javax.ws.rs.client.ClientBuilder;
+import javax.ws.rs.client.ClientRequestFilter;
+import javax.ws.rs.client.ClientResponseFilter;
 import javax.ws.rs.client.Invocation;
 import javax.ws.rs.client.WebTarget;
+import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.MultivaluedMap;
+import javax.ws.rs.ext.MessageBodyReader;
+import javax.ws.rs.ext.MessageBodyWriter;
+import javax.ws.rs.ext.ParamConverter;
+import javax.ws.rs.ext.ParamConverterProvider;
+import javax.ws.rs.ext.ReaderInterceptor;
+import javax.ws.rs.ext.WriterInterceptor;
 
 import org.apache.cxf.common.logging.LogUtils;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.interceptor.Interceptor;
 import org.apache.cxf.jaxrs.client.ClientConfiguration;
+import org.apache.cxf.jaxrs.client.ClientProviderFactory;
 import org.apache.cxf.jaxrs.client.WebClient;
 import org.apache.cxf.jaxrs.client.spec.ClientImpl.WebTargetImpl;
 import org.apache.cxf.jaxrs.impl.ConfigurableImpl;
@@ -49,7 +64,9 @@ import org.apache.cxf.message.Message;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -239,5 +256,127 @@ public class ClientImplTest {
             .allOf(futures.toArray(new CompletableFuture<?>[0]))
             .join();
     }
-        
+
+    @Test
+    public void testRequestGetsItsOwnProviderFactory() {
+        final Client client = ClientBuilder.newClient();
+        try {
+            final WebTarget target = client.target("http://localhost:8080/bookstore")
+                .register((ClientRequestFilter) context -> { })
+                .register((ReaderInterceptor) context -> context.proceed());
+
+            final ClientProviderFactory first = providerFactory(target.request());
+            final ClientProviderFactory second = providerFactory(target.request());
+            assertNotSame(first, second);
+            // the providers are not added again by the second request()
+            assertEquals(1, first.getClientRequestFilters().size());
+            assertEquals(1, second.getClientRequestFilters().size());
+
+            // the factory of the endpoint, shared by all requests of the target, is left as it was
+            final ClientProviderFactory shared =
+                ClientProviderFactory.getInstance(WebClient.getConfig(target).getEndpoint());
+            assertNotSame(shared, first);
+            assertTrue(shared.getClientRequestFilters().isEmpty());
+
+            // a provider registered later is seen by later requests only
+            target.register((ClientRequestFilter) context -> { });
+            assertEquals(2, providerFactory(target.request()).getClientRequestFilters().size());
+            assertEquals(1, first.getClientRequestFilters().size());
+        } finally {
+            client.close();
+        }
+    }
+
+    private static ClientProviderFactory providerFactory(Invocation.Builder builder) {
+        return ((InvocationBuilderImpl)builder).getWebClient().getProviderFactory();
+    }
+
+    @Test
+    public void testRequestOnSharedTargetConcurrently() {
+        // every request() applies the providers of the target to its own copy of the provider factory
+        final Client client = ClientBuilder.newClient();
+        final WebTarget target = client.target("http://localhost:8080/bookstore")
+            .register(new StringParamConverterProvider())
+            .register((ClientRequestFilter) context -> { })
+            .register((ClientResponseFilter) (request, response) -> { })
+            .register(new StringReader())
+            .register(new StringWriter())
+            .register((ReaderInterceptor) context -> context.proceed())
+            .register((WriterInterceptor) context -> context.proceed());
+
+        final int threads = 20;
+        final ExecutorService executor = Executors.newFixedThreadPool(threads);
+        try {
+            for (int round = 0; round < 50; ++round) {
+                final CyclicBarrier barrier = new CyclicBarrier(threads);
+                final Collection<CompletableFuture<?>> futures = new ArrayList<>();
+                for (int i = 0; i < threads; ++i) {
+                    futures.add(CompletableFuture.runAsync(() -> {
+                        try {
+                            barrier.await(5, TimeUnit.SECONDS);
+                            for (int j = 0; j < 10; ++j) {
+                                assertNotNull(target.request("text/plain").buildGet());
+                            }
+                        } catch (final InterruptedException ex) {
+                            Thread.currentThread().interrupt();
+                            throw new CompletionException(ex);
+                        } catch (BrokenBarrierException | TimeoutException ex) {
+                            throw new CompletionException(ex);
+                        }
+                    }, executor));
+                }
+                CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0])).join();
+            }
+        } finally {
+            executor.shutdownNow();
+            client.close();
+        }
+    }
+
+    private static final class StringParamConverterProvider implements ParamConverterProvider {
+        @Override
+        @SuppressWarnings("unchecked")
+        public <T> ParamConverter<T> getConverter(Class<T> rawType, Type genericType, Annotation[] annotations) {
+            if (rawType != String.class) {
+                return null;
+            }
+            return (ParamConverter<T>) new ParamConverter<String>() {
+                @Override
+                public String fromString(String value) {
+                    return value;
+                }
+
+                @Override
+                public String toString(String value) {
+                    return value;
+                }
+            };
+        }
+    }
+
+    private static final class StringReader implements MessageBodyReader<String> {
+        @Override
+        public boolean isReadable(Class<?> type, Type genericType, Annotation[] annotations, MediaType mediaType) {
+            return type == String.class;
+        }
+
+        @Override
+        public String readFrom(Class<String> type, Type genericType, Annotation[] annotations, MediaType mediaType,
+                               MultivaluedMap<String, String> httpHeaders, InputStream entityStream) {
+            return null;
+        }
+    }
+
+    private static final class StringWriter implements MessageBodyWriter<String> {
+        @Override
+        public boolean isWriteable(Class<?> type, Type genericType, Annotation[] annotations, MediaType mediaType) {
+            return type == String.class;
+        }
+
+        @Override
+        public void writeTo(String t, Class<?> type, Type genericType, Annotation[] annotations, MediaType mediaType,
+                            MultivaluedMap<String, Object> httpHeaders, OutputStream entityStream) {
+            // not called
+        }
+    }
 }
