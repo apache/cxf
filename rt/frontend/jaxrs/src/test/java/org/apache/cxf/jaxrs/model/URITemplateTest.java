@@ -840,4 +840,12 @@ public class URITemplateTest {
         }
         assertFalse(t.match(sb.toString(), new MetadataMap<>()));
     }
+
+    @Test
+    public void testLiteralTemplateDoesNotMatchEncodedSemicolon() {
+        // A percent-encoded ';' is part of the segment, not a matrix delimiter
+        URITemplate uriTemplate = new URITemplate("/admin");
+        assertFalse(uriTemplate.match("/admin%3Bx=1", new MetadataMap<String, String>()));
+        assertFalse(uriTemplate.match("/admin%3bx=1/users", new MetadataMap<String, String>()));
+    }
 }
