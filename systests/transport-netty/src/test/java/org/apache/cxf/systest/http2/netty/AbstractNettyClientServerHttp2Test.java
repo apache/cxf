@@ -46,6 +46,7 @@ abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClientServe
             .get();
         
         assertThat(response.getStatus(), equalTo(404));
+        response.close();
         client.close();
     }
     
@@ -59,7 +60,7 @@ abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClientServe
             .invoke("TRACE", null);
         
         assertThat(response.getStatus(), equalTo(406));
-
+        response.close();
         client.close();
     }
     
