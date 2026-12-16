@@ -41,6 +41,7 @@ import jakarta.xml.ws.WebServiceException;
 import jakarta.xml.ws.soap.SOAPBinding;
 import org.apache.cxf.Bus;
 import org.apache.cxf.BusFactory;
+import org.apache.cxf.helpers.IOUtils;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.transport.http.HTTPException;
 
@@ -48,14 +49,15 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeThat;
 
 /**
  * HTTPConduit does not read the body of an error response other than 500. When the body did not fit into
  * the SharedInputBuffer, the I/O dispatcher stayed blocked and every later call on it hung.
- * The tests need a low org.apache.cxf.binary-max-size, it is set in the pom.xml of this module.
  */
 public class AsyncHTTPConduitErrorResponseTest {
     private static final QName SERVICE = new QName("urn:test", "Service");
@@ -117,6 +119,8 @@ public class AsyncHTTPConduitErrorResponseTest {
 
     @Test(timeout = 30000)
     public void testErrorResponseWithEndlessBody() {
+        // reading up to the default limit takes too long, see the binary-max-size-test execution in pom.xml
+        assumeThat(IOUtils.DEFAULT_BINARY_MAX_SIZE, lessThanOrEqualTo(65536));
         callTwice("/endless", null);
     }
 
