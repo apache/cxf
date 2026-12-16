@@ -28,6 +28,7 @@ import org.apache.cxf.transport.http.netty.client.NettyHttpConduit;
 
 import io.netty.handler.ssl.util.InsecureTrustManagerFactory;
 
+import org.junit.ClassRule;
 import org.junit.Test;
 
 import static org.hamcrest.CoreMatchers.equalTo;
@@ -35,7 +36,10 @@ import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 
-abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClientServerTestBase {
+public abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClientServerTestBase {
+    @ClassRule
+    public static final NettyLeakDetectionRule LEAK_DETECTION = new NettyLeakDetectionRule();
+
     @Test
     public void testBookNotFoundWithHttp2() throws Exception {
         final WebClient client = createWebClient("/web/bookstore/notFound", true);
