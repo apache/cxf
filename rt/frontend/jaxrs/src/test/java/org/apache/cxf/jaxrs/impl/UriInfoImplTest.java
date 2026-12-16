@@ -586,4 +586,15 @@ public class UriInfoImplTest {
         return m;
     }
 
+    @Test
+    public void testGetPathSegmentsEncodedSemicolon() {
+        UriInfoImpl u = new UriInfoImpl(mockMessage("http://localhost:8080/app", "/app/admin%3Bx=1"), null);
+        assertEquals("admin;x=1", u.getPath());
+        assertEquals("admin%3Bx=1", u.getPath(false));
+        List<PathSegment> segments = u.getPathSegments();
+        assertEquals(1, segments.size());
+        assertEquals("admin;x=1", segments.get(0).getPath());
+        assertTrue(segments.get(0).getMatrixParameters().isEmpty());
+        assertEquals("admin%3Bx=1", u.getPathSegments(false).get(0).getPath());
+    }
 }
