@@ -403,7 +403,7 @@ public final class IOUtils {
             i = in.available();
         }
         if (i < DEFAULT_BUFFER_SIZE) {
-            i = DEFAULT_BUFFER_SIZE;Thanks @reta, done: closeInputStream() now uses IOUtils.DEFAULT_BINARY_MAX_SIZE and the extra constant is gone. The hc5 module sets org.apache.cxf.binary-max-size to 64 KB for its tests. Since -1 means unlimited for this property, I also made IOUtils.consume(in, -1) read the whole stream, it threw IndexOutOfBoundsException before.
+            i = DEFAULT_BUFFER_SIZE;
         }
         if (i > 65536) {
             i = 65536;
