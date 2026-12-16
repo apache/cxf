@@ -145,7 +145,10 @@ public class NettyHttpServletHandler extends ChannelInboundHandlerAdapter {
         nettyHttpContextHandler.handle(nettyServletRequest.getRequestURI(), nettyServletRequest, nettyServletResponse);
         interceptOnRequestSuccessed(ctx, response);
 
-        nettyServletResponse.getWriter().flush();
+        // The response is sent now: nothing must be written to it any more (for instance by another
+        // thread, asynchronous responses are not supported), its content length could change and
+        // its buffer is released once it has been written.
+        nettyServletResponse.complete();
 
         boolean keepAlive = HttpUtil.isKeepAlive(request);
 
