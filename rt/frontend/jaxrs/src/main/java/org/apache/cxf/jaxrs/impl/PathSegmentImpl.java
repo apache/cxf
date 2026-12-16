@@ -19,9 +19,6 @@
 
 package org.apache.cxf.jaxrs.impl;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-
 import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.PathSegment;
 import org.apache.cxf.jaxrs.utils.HttpUtils;
@@ -45,23 +42,9 @@ public class PathSegmentImpl implements PathSegment {
     }
 
     public MultivaluedMap<String, String> getMatrixParameters() {
-        if (rawPath == null) {
-            return JAXRSUtils.getMatrixParams(path, false);
-        }
-        MultivaluedMap<String, String> params = new MetadataMap<>(new LinkedHashMap<String, List<String>>());
-        int index = rawPath.indexOf(';');
-        if (index != -1 && index + 1 < rawPath.length()) {
-            for (String part : rawPath.substring(index + 1).split(";")) {
-                int eq = part.indexOf('=');
-                if (eq == -1) {
-                    params.add(HttpUtils.pathDecode(part), null);
-                } else {
-                    params.add(HttpUtils.pathDecode(part.substring(0, eq)),
-                               HttpUtils.pathDecode(part.substring(eq + 1)));
-                }
-            }
-        }
-        return params;
+        return rawPath == null
+            ? JAXRSUtils.getMatrixParams(path, false)
+            : JAXRSUtils.getMatrixParams(rawPath, true);
     }
 
     public String getPath() {

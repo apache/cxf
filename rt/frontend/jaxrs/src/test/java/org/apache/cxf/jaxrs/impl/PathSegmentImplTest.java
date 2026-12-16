@@ -86,12 +86,13 @@ public class PathSegmentImplTest {
 
     @Test
     public void testMatrixParamWithoutValue() {
-        PathSegment ps = new PathSegmentImpl("bar%20;a;b=a+b");
+        PathSegment ps = new PathSegmentImpl("bar%20;a;b=a+b;c+d=1");
         assertEquals("bar ", ps.getPath());
         MultivaluedMap<String, String> params = ps.getMatrixParameters();
-        assertEquals(2, params.size());
+        assertEquals(3, params.size());
         assertTrue(params.containsKey("a"));
         assertNull(params.getFirst("a"));
         assertEquals("a+b", params.getFirst("b"));
+        assertEquals("1", params.getFirst("c+d"));
     }
 }
