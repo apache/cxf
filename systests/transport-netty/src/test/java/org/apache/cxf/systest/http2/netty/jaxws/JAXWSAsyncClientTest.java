@@ -37,6 +37,7 @@ import org.apache.cxf.greeter_control.AbstractGreeterImpl;
 import org.apache.cxf.greeter_control.Greeter;
 import org.apache.cxf.greeter_control.types.GreetMeResponse;
 import org.apache.cxf.jaxws.JaxWsProxyFactoryBean;
+import org.apache.cxf.systest.http2.netty.NettyLeakDetectionRule;
 import org.apache.cxf.testutil.common.AbstractBusClientServerTestBase;
 import org.apache.cxf.testutil.common.AbstractBusTestServerBase;
 import org.apache.cxf.transport.http.HTTPConduit;
@@ -45,6 +46,7 @@ import io.netty.handler.timeout.ReadTimeoutException;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
+import org.junit.ClassRule;
 import org.junit.Test;
 
 import static org.hamcrest.CoreMatchers.is;
@@ -55,6 +57,9 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 public class JAXWSAsyncClientTest  extends AbstractBusClientServerTestBase {
+    @ClassRule
+    public static final NettyLeakDetectionRule LEAK_DETECTION = new NettyLeakDetectionRule();
+
     static final String PORT = allocatePort(Server.class);
 
     public static class Server extends AbstractBusTestServerBase {

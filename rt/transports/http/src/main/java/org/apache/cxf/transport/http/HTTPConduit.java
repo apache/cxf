@@ -1749,6 +1749,11 @@ public abstract class HTTPConduit
                 && !MessageUtils.getContextualBoolean(outMessage, NO_IO_EXCEPTIONS)
                 && (rc > 400 || !MessageUtils.getContextualBoolean(outMessage, PROCESS_FAULT_ON_HTTP_400))) {
 
+                try {
+                    closeInputStream();
+                } catch (IOException ex) {
+                    LOG.log(Level.FINE, "Could not close the error response stream: " + ex.getMessage(), ex);
+                }
                 throw new HTTPException(rc, getResponseMessage(), url.toURL());
             }
             return rc;

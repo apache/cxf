@@ -36,6 +36,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.logging.Logger;
 
@@ -201,6 +202,29 @@ public abstract class ProviderFactory {
     public Bus getBus() {
         return bus;
     }
+
+    /**
+     * Copies the providers of the given factory to this one, which must not have providers yet.
+     * The provider instances are shared, the lists and maps that hold them are not, so providers
+     * can be added to this factory without changing the given one.
+     * @param other the factory to copy the providers from
+     */
+    protected void copyProvidersFrom(ProviderFactory other) {
+        providerComparator = other.providerComparator;
+        messageReaders.addAll(other.messageReaders);
+        messageWriters.addAll(other.messageWriters);
+        contextResolvers.addAll(other.contextResolvers);
+        contextProviders.addAll(other.contextProviders);
+        paramConverters.addAll(other.paramConverters);
+        paramConverterContextsAvailable = other.paramConverterContextsAvailable;
+        injectedProviders.addAll(other.injectedProviders);
+        // the maps are NameKeyMaps, a copy of a sorted map keeps its comparator
+        readerInterceptors = new TreeMap<>(
+            (SortedMap<NameKey, ProviderInfo<ReaderInterceptor>>)other.readerInterceptors);
+        writerInterceptors = new TreeMap<>(
+            (SortedMap<NameKey, ProviderInfo<WriterInterceptor>>)other.writerInterceptors);
+    }
+
     protected static ProviderCache initCache(Bus theBus) {
         Object allowProp = theBus.getProperty(PROVIDER_CACHE_ALLOWED);
         boolean allowed = allowProp == null || PropertyUtils.isTrue(allowProp);
@@ -1157,6 +1181,13 @@ public abstract class ProviderFactory {
         boolean isClient = outM != null && MessageUtils.isRequestor(outM);
         String name = isClient ? CLIENT_FACTORY_NAME : SERVER_FACTORY_NAME;
 
+        if (isClient) {
+            // a client can have its own factory, which it puts on its request message
+            final Object factory = outM.get(name);
+            if (factory instanceof ProviderFactory) {
+                return (ProviderFactory)factory;
+            }
+        }
         return (ProviderFactory)e.get(name);
     }
     protected static int compareClasses(Object o1, Object o2) {

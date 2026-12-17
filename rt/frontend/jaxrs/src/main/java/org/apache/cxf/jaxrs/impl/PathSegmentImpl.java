@@ -26,7 +26,11 @@ import org.apache.cxf.jaxrs.utils.JAXRSUtils;
 
 public class PathSegmentImpl implements PathSegment {
 
-    private String path;
+    private final String path;
+    // The undecoded segment, kept only when the segment is decoded. Path and matrix
+    // parameter delimiters (';', '=') must be found in the raw segment before decoding,
+    // otherwise percent-encoded "%3B" or "%3D" would turn into live delimiters.
+    private final String rawPath;
 
     public PathSegmentImpl(String path) {
         this(path, true);
@@ -34,19 +38,23 @@ public class PathSegmentImpl implements PathSegment {
 
     public PathSegmentImpl(String path, boolean decode) {
         this.path = decode ? HttpUtils.pathDecode(path) : path;
+        this.rawPath = decode ? path : null;
     }
 
     public MultivaluedMap<String, String> getMatrixParameters() {
-        return JAXRSUtils.getMatrixParams(path, false);
+        return rawPath == null
+            ? JAXRSUtils.getMatrixParams(path, false)
+            : JAXRSUtils.getMatrixParams(rawPath, true);
     }
 
     public String getPath() {
-        int index = path.indexOf(';');
-        String value = index != -1 ? path.substring(0, index) : path;
+        String source = rawPath == null ? path : rawPath;
+        int index = source.indexOf(';');
+        String value = index != -1 ? source.substring(0, index) : source;
         if (value.startsWith("/")) {
             value = value.length() == 1 ? "" : value.substring(1);
         }
-        return value;
+        return rawPath == null ? value : HttpUtils.pathDecode(value);
     }
 
     public String getOriginalPath() {

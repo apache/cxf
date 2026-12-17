@@ -28,6 +28,8 @@ import java.util.Map.Entry;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
+import org.apache.cxf.common.util.UrlUtils;
+
 /**
  *
  */
@@ -227,6 +229,29 @@ public final class WebSocketUtils {
 
     public static boolean isContainingCRLF(String value) {
         return CR_OR_LF.matcher(value).find();
+    }
+
+    /**
+     * Checks whether the request path of an in-frame websocket request lies within the
+     * base path of the upgrade request. The comparison is done on whole path segments
+     * (a path parameter introduced by ';' also ends a segment) and any query string is ignored.
+     * Paths rejected by {@link UrlUtils#normalizeRawPath(String)}, such as those with '.' or '..'
+     * segments (also in percent-encoded form), are not within the base path.
+     *
+     * @param path the request path carried in the websocket frame
+     * @param base the path of the websocket upgrade request
+     * @return true if the path is the base path or lies beneath it
+     */
+    public static boolean isPathWithin(String path, String base) {
+        if (base == null || UrlUtils.normalizeRawPath(path) == null) {
+            return false;
+        }
+        int q = path.indexOf('?');
+        String p = q >= 0 ? path.substring(0, q) : path;
+        if (base.endsWith("/")) {
+            return p.startsWith(base);
+        }
+        return p.equals(base) || p.startsWith(base + "/") || p.startsWith(base + ";");
     }
 
     private static class ByteArrayBuilder {

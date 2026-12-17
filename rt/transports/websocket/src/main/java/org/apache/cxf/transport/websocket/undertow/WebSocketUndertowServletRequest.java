@@ -26,6 +26,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UnsupportedEncodingException;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.security.Principal;
 import java.util.Arrays;
@@ -55,6 +56,7 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpUpgradeHandler;
 import jakarta.servlet.http.Part;
 import org.apache.cxf.common.logging.LogUtils;
+import org.apache.cxf.transport.websocket.InvalidPathException;
 import org.apache.cxf.transport.websocket.WebSocketUtils;
 
 import io.undertow.server.HttpServerExchange;
@@ -85,16 +87,24 @@ public class WebSocketUndertowServletRequest implements HttpServletRequest {
             in = new ByteArrayInputStream(((BufferedTextMessage)message).getData().getBytes());
         }
         this.requestHeaders = WebSocketUtils.readHeaders(in);
-        /*String path = requestHeaders.get(WebSocketUtils.URI_KEY);
-        String origin = channel.getUrl();
-        path = path.substring(0,  path.length() - 10);
-        if (!path.startsWith(origin)) {
+        String path = requestHeaders.get(WebSocketUtils.URI_KEY);
+        String origin = getUpgradePath(channel);
+        if (!WebSocketUtils.isPathWithin(path, origin)) {
+            LOG.log(Level.WARNING, "invalid path: {0} not within {1}", new Object[]{path, origin});
             throw new InvalidPathException();
-        }*/
+        }
         this.attributes = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         Object v = channel.getAttribute("org.apache.cxf.transport.endpoint.address");
         if (v != null) {
             attributes.put("org.apache.cxf.transport.endpoint.address", v);
+        }
+    }
+
+    private static String getUpgradePath(WebSocketChannel channel) {
+        try {
+            return URI.create(channel.getUrl()).getRawPath();
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 

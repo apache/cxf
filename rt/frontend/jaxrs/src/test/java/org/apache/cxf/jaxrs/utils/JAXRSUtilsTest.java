@@ -2253,5 +2253,20 @@ public class JAXRSUtilsTest {
 
     }
 
+    @Test
+    public void testMatrixParametersEncodedDelimiters() throws Exception {
+        Class<?>[] argType = {String.class, String.class, String.class, String.class,
+                              List.class, String.class};
+        Method m = Customer.class.getMethod("testMatrixParam", argType);
+        Message messageImpl = createMessage();
 
+        messageImpl.put(Message.REQUEST_URI, "/foo;p1=a%3Bp3%3Devil;p2=b%3Dc");
+        List<Object> params = JAXRSUtils.processParameters(new OperationResourceInfo(m,
+                                                               new ClassResourceInfo(Customer.class)),
+                                                           null, messageImpl);
+        assertEquals(6, params.size());
+        assertEquals("a;p3=evil", params.get(0));
+        assertEquals("b=c", params.get(1));
+        assertNull(params.get(2));
+    }
 }

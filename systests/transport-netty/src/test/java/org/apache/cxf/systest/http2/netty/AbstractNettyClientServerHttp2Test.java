@@ -28,6 +28,7 @@ import org.apache.cxf.transport.http.netty.client.NettyHttpConduit;
 
 import io.netty.handler.ssl.util.InsecureTrustManagerFactory;
 
+import org.junit.ClassRule;
 import org.junit.Test;
 
 import static org.hamcrest.CoreMatchers.equalTo;
@@ -35,7 +36,10 @@ import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 
-abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClientServerTestBase {
+public abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClientServerTestBase {
+    @ClassRule
+    public static final NettyLeakDetectionRule LEAK_DETECTION = new NettyLeakDetectionRule();
+
     @Test
     public void testBookNotFoundWithHttp2() throws Exception {
         final WebClient client = createWebClient("/web/bookstore/notFound", true);
@@ -46,6 +50,7 @@ abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClientServe
             .get();
         
         assertThat(response.getStatus(), equalTo(404));
+        response.close();
         client.close();
     }
     
@@ -59,7 +64,7 @@ abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClientServe
             .invoke("TRACE", null);
         
         assertThat(response.getStatus(), equalTo(406));
-
+        response.close();
         client.close();
     }
     
@@ -103,8 +108,12 @@ abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClientServe
             .get();
 
         assertThat(response.getStatus(), equalTo(200));
-        assertEquals("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
-            + "<Book><id>1</id><name>Book1</name></Book>", response.readEntity(String.class));
+        final StringBuilder expected = new StringBuilder();
+        for (int i = 1; i <= 5; i++) {
+            expected.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
+                .append("<Book><id>").append(i).append("</id><name>Book").append(i).append("</name></Book>");
+        }
+        assertEquals(expected.toString(), response.readEntity(String.class));
 
         client.close();
     }

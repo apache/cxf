@@ -1249,8 +1249,25 @@ public final class JAXRSUtils {
 
     public static MultivaluedMap<String, String> getMatrixParams(String path, boolean decode) {
         int index = path.indexOf(';');
-        return index == -1 ? new MetadataMap<String, String>()
-                           : JAXRSUtils.getStructuredParams(path.substring(index + 1), ";", decode, false);
+        if (index == -1) {
+            return new MetadataMap<String, String>();
+        }
+        MultivaluedMap<String, String> params =
+            JAXRSUtils.getStructuredParams(path.substring(index + 1), ";", false, false);
+        if (!decode) {
+            return params;
+        }
+        // Matrix parameter names and values are path components: decode them as such, so that
+        // '+' stays literal (unlike in query parameter names)
+        MultivaluedMap<String, String> decoded =
+            new MetadataMap<>(new LinkedHashMap<String, List<String>>());
+        for (Map.Entry<String, List<String>> entry : params.entrySet()) {
+            String name = HttpUtils.pathDecode(entry.getKey());
+            for (String value : entry.getValue()) {
+                decoded.add(name, value == null ? null : HttpUtils.pathDecode(value));
+            }
+        }
+        return decoded;
     }
 
     private static Object processHeaderParam(Message m,

@@ -27,6 +27,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.StringTokenizer;
 
@@ -156,6 +157,45 @@ public final class UrlUtils {
             sb.append('/');
         }
         return sb.toString();
+    }
+
+    /**
+     * Checks a raw (not yet decoded) URL path, which may carry matrix parameters and a query
+     * string. Null is returned if the path part has a "." or ".." segment (also percent-encoded,
+     * and also when followed by matrix parameters introduced by ';' or "%3B"), a backslash or a
+     * NUL character (also percent-encoded). The query string is not checked.
+     * <p>
+     * Unlike {@link #normalizePath(String)}, which drops "." segments from a decoded path, this
+     * method never rewrites the path: a path that passes is returned exactly as given, so the
+     * value that was checked is the value that is used afterwards.
+     * @param rawPath raw path, for example HttpServletRequest.getRequestURI(), optionally
+     *        followed by a query string
+     * @return the unchanged path, or null if it is null or not safe
+     */
+    public static String normalizeRawPath(String rawPath) {
+        if (rawPath == null) {
+            return null;
+        }
+        int q = rawPath.indexOf('?');
+        String path = (q >= 0 ? rawPath.substring(0, q) : rawPath).toLowerCase(Locale.ROOT);
+        if (path.indexOf('\\') >= 0 || path.indexOf('\0') >= 0
+            || path.contains("%5c") || path.contains("%00")) {
+            return null;
+        }
+        for (String segment : path.split("/")) {
+            // a segment's name ends at the first matrix delimiter, ';' or its encoded form "%3b",
+            // which some consumers (for example JAX-RS PathSegment decoding) also treat as one
+            int sc = segment.indexOf(';');
+            int esc = segment.indexOf("%3b");
+            if (esc >= 0 && (sc < 0 || esc < sc)) {
+                sc = esc;
+            }
+            String s = (sc >= 0 ? segment.substring(0, sc) : segment).replace("%2e", ".");
+            if (".".equals(s) || "..".equals(s)) {
+                return null;
+            }
+        }
+        return rawPath;
     }
 
     /**

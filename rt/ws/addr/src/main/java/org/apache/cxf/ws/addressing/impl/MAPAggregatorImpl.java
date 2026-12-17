@@ -24,9 +24,13 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.text.MessageFormat;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -94,17 +98,34 @@ public class MAPAggregatorImpl extends MAPAggregator {
     private static final ResourceBundle BUNDLE = LOG.getResourceBundle();
     private static final int MAX_DISPLAYED_MESSAGE_ID_LENGTH = 256;
 
+    /**
+     * The transport hands out one Destination per address, so clients configured with the
+     * same decoupled endpoint share it. For each such Destination this records the clients
+     * (by EndpointInfo) using it, so that closing one client neither shuts the Destination
+     * down nor leaves it pointing at a closed client while other clients are still waiting
+     * for responses on it. Destinations and clients are only weakly referenced here, so a
+     * client that is never closed can still be garbage collected, except the one whose
+     * observer the Destination currently holds, which stays reachable from the Destination
+     * until it is closed. The observer each client registered is kept on its own
+     * EndpointInfo (DECOUPLED_OBSERVER) so it lives exactly as long as the client.
+     * Getting a Destination from the factory, registering a client on it, and releasing it
+     * (including the final shutdown) all happen under this map's lock, so a client cannot
+     * register on a Destination that is concurrently being shut down.
+     */
+    private static final Map<Destination, Set<EndpointInfo>> DECOUPLED_DEST_USERS = new WeakHashMap<>();
+    private static final String DECOUPLED_OBSERVER = MAPAggregatorImpl.class.getName() + ".decoupledObserver";
+
     private static final ClientLifeCycleListener DECOUPLED_DEST_CLEANER = new ClientLifeCycleListener() {
         public void clientCreated(Client client) {
             //ignore
         }
 
         public void clientDestroyed(Client client) {
-            Destination dest = client.getEndpoint().getEndpointInfo()
-                .getProperty(DECOUPLED_DESTINATION, Destination.class);
+            EndpointInfo ei = client.getEndpoint().getEndpointInfo();
+            Destination dest = ei.getProperty(DECOUPLED_DESTINATION, Destination.class);
             if (dest != null) {
-                dest.setMessageObserver(null);
-                dest.shutdown();
+                ei.removeProperty(DECOUPLED_DESTINATION);
+                releaseDecoupledDestination(dest, ei);
             }
         }
 
@@ -957,6 +978,39 @@ public class MAPAggregatorImpl extends MAPAggregator {
         return null;
     }
 
+    private static void registerDecoupledDestination(Destination dest, EndpointInfo ei,
+                                                     MessageObserver observer) {
+        ei.setProperty(DECOUPLED_OBSERVER, observer);
+        synchronized (DECOUPLED_DEST_USERS) {
+            DECOUPLED_DEST_USERS.computeIfAbsent(dest, d -> Collections.newSetFromMap(new WeakHashMap<>()))
+                .add(ei);
+            dest.setMessageObserver(observer);
+        }
+    }
+
+    private static void releaseDecoupledDestination(Destination dest, EndpointInfo ei) {
+        Object released = ei.removeProperty(DECOUPLED_OBSERVER);
+        synchronized (DECOUPLED_DEST_USERS) {
+            Set<EndpointInfo> users = DECOUPLED_DEST_USERS.get(dest);
+            if (users != null) {
+                users.remove(ei);
+                for (EndpointInfo user : users) {
+                    MessageObserver remaining = user.getProperty(DECOUPLED_OBSERVER, MessageObserver.class);
+                    if (remaining != null) {
+                        if (released != null && dest.getMessageObserver() == released) {
+                            // hand the Destination over to a client that is still open
+                            dest.setMessageObserver(remaining);
+                        }
+                        return;
+                    }
+                }
+                DECOUPLED_DEST_USERS.remove(dest);
+            }
+            dest.setMessageObserver(null);
+            dest.shutdown();
+        }
+    }
+
     /**
      * @param address the address
      * @return a Destination for the address
@@ -974,12 +1028,15 @@ public class MAPAggregatorImpl extends MAPAggregator {
             ei.setName(new QName(ep.getEndpointInfo().getName().getNamespaceURI(),
                                  ep.getEndpointInfo().getName().getLocalPart() + ".decoupled"));
             ei.setAddress(address);
-            destination = factory.getDestination(ei, bus);
             Conduit conduit = ContextUtils.getConduit(null, message);
-            if (conduit != null) {
-                MessageObserver ob = conduit.getMessageObserver();
-                ob = new InterposedMessageObserver(bus, ob);
-                destination.setMessageObserver(ob);
+            synchronized (DECOUPLED_DEST_USERS) {
+                // under the same lock as releaseDecoupledDestination, so the Destination
+                // returned here cannot be shut down before this client is registered on it
+                destination = factory.getDestination(ei, bus);
+                if (conduit != null) {
+                    MessageObserver ob = new InterposedMessageObserver(bus, conduit.getMessageObserver());
+                    registerDecoupledDestination(destination, ep.getEndpointInfo(), ob);
+                }
             }
         }
         return destination;

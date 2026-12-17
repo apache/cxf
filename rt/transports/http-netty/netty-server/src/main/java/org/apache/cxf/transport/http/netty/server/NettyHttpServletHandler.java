@@ -53,6 +53,7 @@ import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.timeout.IdleState;
 import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.util.CharsetUtil;
+import io.netty.util.ReferenceCountUtil;
 
 public class NettyHttpServletHandler extends ChannelInboundHandlerAdapter {
     private static final Logger LOG =
@@ -101,18 +102,25 @@ public class NettyHttpServletHandler extends ChannelInboundHandlerAdapter {
 
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
-        HttpRequest request = (HttpRequest) msg;
-        if (HttpUtil.is100ContinueExpected(request)) {
-            ctx.write(new DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.CONTINUE));
-        }
+        // This handler is the last inbound handler, so it owns the (aggregated) request
+        // and must release it once processing is done, whatever the outcome. Request
+        // processing is synchronous, so the request content is no longer needed here.
+        try {
+            HttpRequest request = (HttpRequest) msg;
+            if (HttpUtil.is100ContinueExpected(request)) {
+                ctx.write(new DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.CONTINUE));
+            }
 
-        // find the nettyHttpContextHandler by lookup the request url
-        NettyHttpContextHandler nettyHttpContextHandler = pipelineFactory.getNettyHttpHandler(request.uri());
-        if (nettyHttpContextHandler != null) {
-            handleHttpServletRequest(ctx, request, nettyHttpContextHandler);
-        } else {
-            throw new RuntimeException(
-                    new Fault(new Message("NO_NETTY_SERVLET_HANDLER_FOUND", LOG, request.uri())));
+            // find the nettyHttpContextHandler by lookup the request url
+            NettyHttpContextHandler nettyHttpContextHandler = pipelineFactory.getNettyHttpHandler(request.uri());
+            if (nettyHttpContextHandler != null) {
+                handleHttpServletRequest(ctx, request, nettyHttpContextHandler);
+            } else {
+                throw new RuntimeException(
+                        new Fault(new Message("NO_NETTY_SERVLET_HANDLER_FOUND", LOG, request.uri())));
+            }
+        } finally {
+            ReferenceCountUtil.release(msg);
         }
     }
 
@@ -137,7 +145,10 @@ public class NettyHttpServletHandler extends ChannelInboundHandlerAdapter {
         nettyHttpContextHandler.handle(nettyServletRequest.getRequestURI(), nettyServletRequest, nettyServletResponse);
         interceptOnRequestSuccessed(ctx, response);
 
-        nettyServletResponse.getWriter().flush();
+        // The response is sent now: nothing must be written to it any more (for instance by another
+        // thread, asynchronous responses are not supported), its content length could change and
+        // its buffer is released once it has been written.
+        nettyServletResponse.complete();
 
         boolean keepAlive = HttpUtil.isKeepAlive(request);
 

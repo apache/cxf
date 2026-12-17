@@ -76,12 +76,13 @@ public class InboundSseEventProcessor {
         }
         
         final InputStream is = response.readEntity(InputStream.class);
-        final ClientProviderFactory factory = ClientProviderFactory.getInstance(endpoint);
-        
         Message message = null;
         if (response instanceof ResponseImpl) {
             message = ((ResponseImpl)response).getOutMessage();
         }
+        // the request can have its own provider factory, bound to its request message
+        final ClientProviderFactory factory = message != null
+            ? ClientProviderFactory.getInstance(message) : ClientProviderFactory.getInstance(endpoint);
         
         executor.submit(process(response, is, factory, message));
     }
