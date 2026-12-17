@@ -67,6 +67,7 @@ import org.apache.cxf.ws.addressing.EndpointReferenceType;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufInputStream;
 import io.netty.buffer.ByteBufOutputStream;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
@@ -235,8 +236,9 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
         final boolean enableHttp2;
         NettyHttpClientRequest entity;
         volatile HttpResponse httpResponse;
-        // Reads the content of the response, and releases the response exactly once
-        volatile NettyResponseInputStream responseStream;
+        // The one stream over the content of the response, returned by every getInputStream() call:
+        // it releases the response on its first close only, so the response is released exactly once
+        volatile ByteBufInputStream responseStream;
         volatile Throwable exception;
         volatile Channel channel;
         volatile SSLSession session;
@@ -611,9 +613,19 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
          * (by closing the stream returned by {@link #getInputStream()}).
          */
         protected void releaseResponse() {
-            final NettyResponseInputStream stream = responseStream;
-            if (stream != null) {
-                stream.release();
+            syncLock.lock();
+            try {
+                final ByteBufInputStream stream = responseStream;
+                responseStream = null;
+                if (stream != null) {
+                    // releases the response, unless the stream has already been closed
+                    stream.close();
+                }
+            } catch (IOException e) {
+                // not expected: ByteBufInputStream.close() only releases the response
+                LOG.log(Level.FINE, "Could not release the response", e);
+            } finally {
+                syncLock.unlock();
             }
         }
 
@@ -672,7 +684,6 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
         protected void setupNewConnection(String newURL) throws IOException {
             // the previous response (a redirect or an authentication challenge) is no longer needed
             releaseResponse();
-            responseStream = null;
             httpResponse = null;
             isAsync = false;
             exception = null;
@@ -727,8 +738,8 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
             // The conduit owns the response: it is released once the stream returned by
             // getInputStream() is closed, or when the response is discarded (closeInputStream(),
             // setupNewConnection()).
-            final NettyResponseInputStream stream = r instanceof HttpContent
-                ? new NettyResponseInputStream((HttpContent) r)
+            final ByteBufInputStream stream = r instanceof HttpContent
+                ? new ByteBufInputStream(((HttpContent) r).content(), true)
                 : null;
             syncLock.lock();
             try {
