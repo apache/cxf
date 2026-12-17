@@ -60,6 +60,20 @@ public class IOUtilsTest {
         assertEquals(data, IOUtils.toString(is));
     }
 
+    @Test
+    public void testConsumeAtLeast() throws Exception {
+        InputStream is = new ByteArrayInputStream(new byte[10000]);
+        IOUtils.consume(is, 5000);
+        assertEquals(5000, is.available());
+    }
+
+    @Test
+    public void testConsumeUnlimited() throws Exception {
+        InputStream is = new ByteArrayInputStream(new byte[10000]);
+        IOUtils.consume(is, -1);
+        assertEquals(0, is.available());
+    }
+
     /**
      * add a new test when destinationFile is null
      */
