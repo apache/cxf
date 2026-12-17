@@ -19,6 +19,7 @@
 
 package org.apache.cxf.transport.http.netty.client;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -44,6 +45,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 /**
  * Checks that the conduit releases a received response exactly once, whether it is read or
@@ -112,6 +114,9 @@ public class NettyHttpConduitResponseReleaseTest {
         assertEquals(0, response.refCnt());
         out.closeInputStream();
         assertEquals(0, response.refCnt());
+
+        // a discarded response cannot be read any more
+        assertThrows(IOException.class, out::getInputStream);
     }
 
     @Test

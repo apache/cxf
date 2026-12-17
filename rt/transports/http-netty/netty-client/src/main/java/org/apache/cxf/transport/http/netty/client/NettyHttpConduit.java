@@ -20,7 +20,6 @@
 package org.apache.cxf.transport.http.netty.client;
 
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -641,7 +640,11 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
             getHttpResponse();
             // The same stream is returned on every call, so the response is released only once
             final InputStream stream = responseStream;
-            return stream != null ? stream : new ByteArrayInputStream(new byte[0]);
+            if (stream == null) {
+                // the response has been released by closeInputStream()
+                throw new IOException("The response has already been discarded, it cannot be read");
+            }
+            return stream;
         }
 
         @Override
