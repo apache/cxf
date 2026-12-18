@@ -65,7 +65,8 @@ public class SseEventSourceImplTest {
 
     enum Type {
         NO_CONTENT, NO_SERVER, BUSY, UNAVAILABLE, RETRY_AFTER,
-        EVENT, EVENT_JUST_DATA, EVENT_JUST_NAME, EVENT_MULTILINE_DATA, EVENT_NO_RETRY, EVENT_BAD_RETRY, EVENT_MIXED,
+        EVENT, EVENT_JUST_DATA, EVENT_JUST_NAME, EVENT_MULTILINE_DATA,
+        EVENT_INDENTED_DATA, EVENT_MULTILINE_COMMENT, EVENT_NO_RETRY, EVENT_BAD_RETRY, EVENT_MIXED,
         EVENT_BAD_NEW_LINES, EVENT_NOT_AUTHORIZED, EVENT_LAST_EVENT_ID, EVENT_RETRY_LAST_EVENT_ID;
     }
 
@@ -83,6 +84,17 @@ public class SseEventSourceImplTest {
     private static final String EVENT_MULTILINE_DATA = "\n"
             + "data: just test data\n"
             + "data: in multiple lines\n"
+            + "\n";
+
+    private static final String EVENT_INDENTED_DATA = "event:  name\n"
+            + "data: {\n"
+            + "data:   \"a\": 1\n"
+            + "data:}\n"
+            + "\n";
+
+    private static final String EVENT_MULTILINE_COMMENT = ": first line\n"
+            + ":second line\n"
+            + "data: test data\n"
             + "\n";
 
     private static final String EVENT_JUST_NAME = "\n"
@@ -268,6 +280,40 @@ public class SseEventSourceImplTest {
 
         assertThat(events.get(0).getName(), nullValue());
         assertThat(events.get(0).readData(), equalTo("just test data\nin multiple lines"));
+    }
+
+    @Test
+    public void testOnlyOneLeadingSpaceIsRemoved() throws InterruptedException {
+        try (SseEventSource eventSource = withNoReconnect(Type.EVENT_INDENTED_DATA)) {
+            eventSource.open();
+            assertThat(eventSource.isOpen(), equalTo(true));
+            // Allow the event processor to pull for events (150ms)
+            Thread.sleep(150L);
+        }
+
+        await()
+            .atMost(Duration.ofMillis(500L))
+            .untilAsserted(() -> assertThat(events.size(), equalTo(1)));
+
+        assertThat(events.get(0).getName(), equalTo(" name"));
+        assertThat(events.get(0).readData(), equalTo("{\n  \"a\": 1\n}"));
+    }
+
+    @Test
+    public void testMultilineComment() throws InterruptedException {
+        try (SseEventSource eventSource = withNoReconnect(Type.EVENT_MULTILINE_COMMENT)) {
+            eventSource.open();
+            assertThat(eventSource.isOpen(), equalTo(true));
+            // Allow the event processor to pull for events (150ms)
+            Thread.sleep(150L);
+        }
+
+        await()
+            .atMost(Duration.ofMillis(500L))
+            .untilAsserted(() -> assertThat(events.size(), equalTo(1)));
+
+        assertThat(events.get(0).getComment(), equalTo("first line\nsecond line"));
+        assertThat(events.get(0).readData(), equalTo("test data"));
     }
     
     @Test
@@ -557,6 +603,8 @@ public class SseEventSourceImplTest {
         startServer(Type.EVENT_JUST_DATA, EVENT_JUST_DATA);
         startServer(Type.EVENT_JUST_NAME, EVENT_JUST_NAME);
         startServer(Type.EVENT_MULTILINE_DATA, EVENT_MULTILINE_DATA);
+        startServer(Type.EVENT_INDENTED_DATA, EVENT_INDENTED_DATA);
+        startServer(Type.EVENT_MULTILINE_COMMENT, EVENT_MULTILINE_COMMENT);
         startServer(Type.EVENT_NO_RETRY, EVENT_NO_RETRY);
         startServer(Type.EVENT_BAD_RETRY, EVENT_BAD_RETRY);
         startServer(Type.EVENT_MIXED, EVENT_MIXED);
