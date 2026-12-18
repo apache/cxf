@@ -413,18 +413,20 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
                 @Override
                 public void operationComplete(ChannelFuture future) throws Exception {
                     if (future.isSuccess()) {
-                        setChannel(future.channel());
-                        
-                        SslHandler sslHandler = channel.pipeline().get(SslHandler.class);
-                        
-                        if (sslHandler != null) {
-                            session = sslHandler.engine().getSession();
-                        }
+                        // wait for the pipeline to be ready (TLS handshake and ALPN negotiation done)
+                        handler.whenReady(future.channel()).addListener((ChannelFutureListener) ready -> {
+                            if (ready.isSuccess()) {
+                                SslHandler sslHandler = ready.channel().pipeline().get(SslHandler.class);
+                                if (sslHandler != null) {
+                                    session = sslHandler.engine().getSession();
+                                }
+                                setChannel(ready.channel());
+                            } else {
+                                setException(ready.cause());
+                            }
+                        });
                     } else {
                         setException(future.cause());
-                    }
-                    synchronized (entity) {
-                        //ensure entity is write in main thread
                     }
                 }
             };
