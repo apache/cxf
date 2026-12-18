@@ -52,13 +52,14 @@ class SseEventBuilder {
         return this;
     }
 
+    // A multi-line comment or data payload arrives as several lines, which are joined with LF
     SseEventBuilder comment(String comment) {
-        this.theComment = comment;
+        this.theComment = theComment == null ? comment : theComment + '\n' + comment;
         return this;
     }
 
     SseEventBuilder data(String data) {
-        this.theData = data;
+        this.theData = theData == null ? data : theData + '\n' + data;
         return this;
     }
 
