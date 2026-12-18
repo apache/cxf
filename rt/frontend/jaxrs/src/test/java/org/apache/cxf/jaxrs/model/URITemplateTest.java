@@ -18,6 +18,8 @@
  */
 package org.apache.cxf.jaxrs.model;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -801,7 +803,7 @@ public class URITemplateTest {
         Assert.assertEquals("cxf", values.get("project").get(0));
     }
 
-    @Test
+    @Test(timeout = 1000)
     public void testAdjacentVariables() {
         URITemplate t = new URITemplate("/{a}{b}{c}.json");
         MultivaluedMap<String, String> values = new MetadataMap<>();
@@ -822,6 +824,63 @@ public class URITemplateTest {
         assertEquals("/more", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
     }
 
+    @Test(timeout = 1000)
+    public void testAdjacentVariablesWithLiterals() {
+        URITemplate t = new URITemplate("/{a}-{b}-{c}-{d}.json");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertTrue(t.match("/" + "a-".repeat(300) + ".json", values));
+        assertEquals("a", values.getFirst("a"));
+        assertEquals("a", values.getFirst("b"));
+        assertEquals("a", values.getFirst("c"));
+        assertEquals("a-".repeat(297), values.getFirst("d"));
+        assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
+    }
+
+    @Test(timeout = 1000)
+    public void testAdjacentVariablesWithEncodedLiterals() {
+        URITemplate t = new URITemplate("/{a}[{b}[{c}[{d}.json");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertTrue(t.match("/" + "a%5B".repeat(300) + ".json", values));
+        assertEquals("a", values.getFirst("a"));
+        assertEquals("a", values.getFirst("b"));
+        assertEquals("a", values.getFirst("c"));
+        assertEquals("a%5B".repeat(297), values.getFirst("d"));
+        assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
+    }
+
+    @Test(timeout = 1000)
+    public void testAdjacentVariablesWithLiteralsNoMatch() {
+        URITemplate t = new URITemplate("/{a}-{b}-{c}-{d}.json");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertFalse(t.match("/" + "a-".repeat(300) + ".jsonp", values));
+    }
+    
+    @Test(timeout = 1000)
+    public void testAdjacentVariablesWithEncodedLiteralsNoMatch() {
+        URITemplate t = new URITemplate("/{a}[{b}[{c}[{d}.json");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertFalse(t.match("/" + "a%5B".repeat(300) + ".jsonp", values));
+    }
+
+    @Test(timeout = 1000)
+    public void testAdjacentVariablesWithLiteralsMalformed() {
+        URITemplate t = new URITemplate("/{a}-{b}-{c}-{d.json");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertFalse(t.match("/" + "a-".repeat(300) + ".json", values));
+    }
+
+    @Test(timeout = 1000)
+    public void testAdjacentVariablesWithPaths() {
+        URITemplate t = new URITemplate("/{a}-{b}-{c}-/{d}.json");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertTrue(t.match("/" + "a-".repeat(300) + "/" + "c-".repeat(300) + ".json", values));
+        assertEquals("a", values.getFirst("a"));
+        assertEquals("a", values.getFirst("b"));
+        assertEquals("a-".repeat(297) + "a", values.getFirst("c"));
+        assertEquals("c-".repeat(300), values.getFirst("d"));
+        assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
+    }
+
     @Test
     public void testAdjacentVariablesWithCustomRegex() {
         // Only an unconstrained variable followed by an unconstrained variable is limited to one char
@@ -840,5 +899,80 @@ public class URITemplateTest {
             sb.append('a');
         }
         assertFalse(t.match(sb.toString(), new MetadataMap<>()));
+    }
+
+    @Test
+    public void testAdjacentVariablesWithHypens() {
+        URITemplate t = new URITemplate("/{name}-{date}.json");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertTrue(t.match("/filename-now-is-the-time.json", values));
+        assertEquals("filename", values.getFirst("name"));
+        assertEquals("now-is-the-time", values.getFirst("date"));
+        assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
+    }
+
+    @Test
+    public void testAdjacentVariablesWithSpecialCharacters() {
+        final char[] separators = new char[] {'/', ':', '_', '-', '!', '+', '(', ')', '.'};
+        for (char c: separators) {
+            URITemplate t = new URITemplate("/{name}" + c + "{date}.json");
+            MultivaluedMap<String, String> values = new MetadataMap<>();
+            assertTrue(t.match("/filename" + c + "now.json", values));
+            assertEquals("filename", values.getFirst("name"));
+            assertEquals("now", values.getFirst("date"));
+            assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
+        }
+    }
+
+    @Test
+    public void testAdjacentVariablesWithSpecialCharactersNoMatch() {
+        final char[] separators = new char[] {'/', ':', '_', '-', '!', '+', '(', ')', ';', '\\'};
+        for (char c: separators) {
+            URITemplate t = new URITemplate("/{name}" + c + "{date}.jsonp");
+            MultivaluedMap<String, String> values = new MetadataMap<>();
+            assertFalse(t.match("/filename" + c + "now.json", values));
+        }
+    }
+
+    @Test
+    public void testAdjacentVariablesWithEcodedCharacters() {
+        final String[] separators = new String[] {"^", "[", "]", "%"};
+        for (String c: separators) {
+            URITemplate t = new URITemplate("/{name}" + c + "{date}.json");
+            MultivaluedMap<String, String> values = new MetadataMap<>();
+            assertTrue(t.match("/filename" + URLEncoder.encode(c, StandardCharsets.UTF_8) + "now.json", values));
+            assertEquals("filename", values.getFirst("name"));
+            assertEquals("now", values.getFirst("date"));
+            assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
+        }
+    }
+
+    @Test
+    public void testAdjacentVariablesVarious() {
+        final String[][] params = new String[][] {
+            {"/{a}-v{b}", "/my-lib-v1.0", "my-lib", "1.0"},
+            {"/{a}-{b}.json", "/John%20Smith-2024.json", "John%20Smith", "2024"},
+            {"/{a}-{b}.json", "/caf%C3%A9-1.json", "caf%C3%A9", "1"},
+            {"/{a}-{b}", "/-1-2", "-1", "2"},
+            {"/{a}-{b}", "/---1-2", "-", "-1-2"},
+            {"/{a}.{b}", "/.htaccess.txt", ".htaccess", "txt"}
+        };
+        
+        for (int i = 0; i < params.length; ++i) {
+            URITemplate t = new URITemplate(params[i][0]);
+            MultivaluedMap<String, String> values = new MetadataMap<>();
+            assertTrue(t.match(params[i][1], values));
+            assertEquals(params[i][2], values.getFirst("a"));
+            assertEquals(params[i][3], values.getFirst("b"));
+            assertEquals("/", values.getFirst(URITemplate.FINAL_MATCH_GROUP));
+        }
+    }
+
+    @Test
+    public void testLiteralTemplateDoesNotMatchEncodedSemicolon() {
+        // A percent-encoded ';' is part of the segment, not a matrix delimiter
+        URITemplate uriTemplate = new URITemplate("/admin");
+        assertFalse(uriTemplate.match("/admin%3Bx=1", new MetadataMap<String, String>()));
+        assertFalse(uriTemplate.match("/admin%3bx=1/users", new MetadataMap<String, String>()));
     }
 }
