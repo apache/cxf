@@ -778,6 +778,8 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
                     }
                 }
                 responded.signalAll();
+                // also wake up getChannel(): a failed connection must not wait for the connection timeout
+                connected.signalAll();
             } finally {
                 syncLock.unlock();
             }
