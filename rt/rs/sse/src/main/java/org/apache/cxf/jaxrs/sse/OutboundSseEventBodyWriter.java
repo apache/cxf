@@ -76,7 +76,14 @@ public class OutboundSseEventBodyWriter implements MessageBodyWriter<OutboundSse
 
         // CR and LF end a field in the event stream format, so they must not be written
         // as part of a field value: they are removed from the event name and id, and a
-        // comment or a data payload spanning several lines is written as several fields
+        // comment or a data payload spanning several lines is written as several fields.
+        // See https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream:
+        //
+        //   stream        = [ bom ] *event
+        //   event         = *( comment / field ) end-of-line
+        //   comment       = colon *any-char end-of-line
+        //   field         = 1*name-char [ colon [ space ] *any-char ] end-of-line
+        //   end-of-line   = ( cr lf / cr / lf )
         if (p.getName() != null) {
             os.write(EVENT);
             os.write(removeLineBreaks(p.getName()).getBytes(StandardCharsets.UTF_8));
