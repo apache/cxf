@@ -198,7 +198,7 @@ CXF's security envelope is set by **runtime configuration**, not compile flags. 
 **Well-known attack classes the integrator must keep in view:** XXE and XML entity-expansion DoS; XML
 signature-wrapping; SAML assertion forgery/replay; JSON/XML/Java **deserialization** via JAX-RS providers;
 SSRF via WSDL/schema/MTOM remote references; padding-oracle / weak-algorithm acceptance if BSP/algorithm
-restrictions are relaxed; ReDoS in any regex-based routing.
+restrictions are relaxed; ReDoS in any regex-based routing (default variable patterns are linear).
 
 ## §10 Downstream (integrator) responsibilities
 

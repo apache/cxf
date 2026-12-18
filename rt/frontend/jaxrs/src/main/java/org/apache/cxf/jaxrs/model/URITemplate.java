@@ -93,10 +93,14 @@ public final class URITemplate {
                         patternBuilder.append(pattern);
                         patternBuilder.append(')');
                     }
-                } else if (isUnconstrainedVariable(c + 1)) {
-                    patternBuilder.append(ADJACENT_PATH_VARIABLE_REGEX);
                 } else {
-                    patternBuilder.append(DEFAULT_PATH_VARIABLE_REGEX);
+                    final String p = checkUnconstrainedVariable(c + 1,
+                        ADJACENT_PATH_VARIABLE_REGEX, true /* check over adjacent literal */);
+                    if (p != null) {
+                        patternBuilder.append(p);
+                    } else {
+                        patternBuilder.append(DEFAULT_PATH_VARIABLE_REGEX);
+                    }
                 }
             }
         }
@@ -112,12 +116,26 @@ public final class URITemplate {
         templateRegexPattern = Pattern.compile(patternBuilder.toString());
     }
 
-    private boolean isUnconstrainedVariable(int index) {
+    private String checkUnconstrainedVariable(int index, String pattern, boolean checkAdjacent) {
         if (index >= uriChunks.size()) {
-            return false;
+            return null;
         }
         UriChunk chunk = uriChunks.get(index);
-        return chunk instanceof Variable && ((Variable)chunk).getPattern() == null;
+        if (chunk instanceof Variable) {
+            return ((Variable)chunk).getPattern() == null ? pattern : null;
+        } else if (chunk instanceof Literal && checkAdjacent) {
+            // Continue looking for patterns like {a}-{b}-{c}, path separator ends
+            // the lookup right away
+            final Literal literal = (Literal) chunk;
+            final String value = literal.getValue();
+            if (!value.contains(SLASH) /* not a path segment */) {
+                // Stop on slash or exact literal match
+                final String quoted = Pattern.quote(HttpUtils.encodePartiallyEncoded(value, false));
+                return checkUnconstrainedVariable(index + 1, "([^/](?>(?:(?!%s)[^/])+)*)".formatted(quoted), false);
+            }
+        } 
+
+        return null;
     }
 
     public String getLiteralChars() {
