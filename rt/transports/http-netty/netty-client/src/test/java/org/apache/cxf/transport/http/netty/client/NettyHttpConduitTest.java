@@ -207,7 +207,8 @@ public class NettyHttpConduitTest extends AbstractBusClientServerTestBase {
         }
     }
 
-    @Test
+    // the connection is refused straight away, so this must fail well before the connection timeout (30s)
+    @Test(timeout = 10000)
     public void testConnectIssue() throws Exception {
         updateAddressPort(g, PORT_INV);
         try {
