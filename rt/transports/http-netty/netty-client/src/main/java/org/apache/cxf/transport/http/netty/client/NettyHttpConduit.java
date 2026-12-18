@@ -235,6 +235,9 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
         final boolean enableHttp2;
         NettyHttpClientRequest entity;
         volatile HttpResponse httpResponse;
+        // The one stream over the content of the response, returned by every getInputStream() call:
+        // it releases the response on its first close only, so the response is released exactly once
+        volatile ByteBufInputStream responseStream;
         volatile Throwable exception;
         volatile Channel channel;
         volatile SSLSession session;
@@ -600,8 +603,29 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
 
         @Override
         protected void closeInputStream() throws IOException {
-            //We just clear the buffer
-            getHttpResponseContent().content().clear();
+            // The response is discarded: release it (and its pooled buffer)
+            releaseResponse();
+        }
+
+        /**
+         * Releases the current response, if there is one and it has not been released yet
+         * (by closing the stream returned by {@link #getInputStream()}).
+         */
+        protected void releaseResponse() {
+            syncLock.lock();
+            try {
+                final ByteBufInputStream stream = responseStream;
+                responseStream = null;
+                if (stream != null) {
+                    // releases the response, unless the stream has already been closed
+                    stream.close();
+                }
+            } catch (IOException e) {
+                // not expected: ByteBufInputStream.close() only releases the response
+                LOG.log(Level.FINE, "Could not release the response", e);
+            } finally {
+                syncLock.unlock();
+            }
         }
 
         @Override
@@ -612,7 +636,15 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
 
         @Override
         protected InputStream getInputStream() throws IOException {
-            return new ByteBufInputStream(getHttpResponseContent().content(), true);
+            // wait for the response (or fail)
+            getHttpResponse();
+            // The same stream is returned on every call, so the response is released only once
+            final InputStream stream = responseStream;
+            if (stream == null) {
+                // the response has been released by closeInputStream()
+                throw new IOException("The response has already been discarded, it cannot be read");
+            }
+            return stream;
         }
 
         @Override
@@ -653,6 +685,8 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
 
         @Override
         protected void setupNewConnection(String newURL) throws IOException {
+            // the previous response (a redirect or an authentication challenge) is no longer needed
+            releaseResponse();
             httpResponse = null;
             isAsync = false;
             exception = null;
@@ -704,8 +738,16 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
         }
 
         protected void setHttpResponse(HttpResponse r) {
+            // The conduit owns the response: it is released once the stream returned by
+            // getInputStream() is closed, or when the response is discarded (closeInputStream(),
+            // setupNewConnection()).
+            final ByteBufInputStream stream = r instanceof HttpContent
+                ? new ByteBufInputStream(((HttpContent) r).content(), true)
+                : null;
             syncLock.lock();
             try {
+                releaseResponse();
+                responseStream = stream;
                 httpResponse = r;
                 if (isAsync) {
                     //got a response, need to start the response processing now
