@@ -192,14 +192,12 @@ public class InboundSseEventProcessor {
      *   This is because the space after the colon is ignored if present.
      */
     private static int findFirstNonSpacePosition(final String str, final String prefix) {
-        int beginIndex = prefix.length();
-        
-        for (; beginIndex < str.length(); ++beginIndex) {
-            if (str.charAt(beginIndex) != ' ') {
-                break;
-            }
+        // Only a single space after the colon is removed, the rest is part of the value, see
+        // https://html.spec.whatwg.org/multipage/server-sent-events.html#processing-the-field
+        final int beginIndex = prefix.length();
+        if (beginIndex < str.length() && str.charAt(beginIndex) == ' ') {
+            return beginIndex + 1;
         }
-        
         return beginIndex;
     }
 }

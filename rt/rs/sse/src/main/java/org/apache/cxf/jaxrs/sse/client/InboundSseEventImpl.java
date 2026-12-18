@@ -69,7 +69,8 @@ public final class InboundSseEventImpl implements InboundSseEvent {
         }
 
         Builder comment(String cmt) {
-            this.comment = cmt;
+            // a multi-line comment arrives as several comment lines
+            this.comment = this.comment == null ? cmt : this.comment + '\n' + cmt;
             return this;
         }
 
