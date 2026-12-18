@@ -18,7 +18,12 @@
  */
 package org.apache.cxf.jaxrs.model.wadl;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
+import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -37,6 +42,7 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.xml.bind.annotation.XmlRootElement;
+import org.apache.cxf.Bus;
 import org.apache.cxf.common.util.StringUtils;
 import org.apache.cxf.endpoint.Endpoint;
 import org.apache.cxf.endpoint.EndpointImpl;
@@ -51,6 +57,7 @@ import org.apache.cxf.message.Exchange;
 import org.apache.cxf.message.ExchangeImpl;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.message.MessageImpl;
+import org.apache.cxf.resource.ResourceManager;
 import org.apache.cxf.service.Service;
 import org.apache.cxf.service.model.BindingInfo;
 import org.apache.cxf.service.model.EndpointInfo;
@@ -75,6 +82,36 @@ public class WadlGeneratorTest {
         Message m = new MessageImpl();
         m.setExchange(new ExchangeImpl());
         assertNull(handleRequest(wg, m));
+    }
+
+    @Test
+    public void testSchemaLocationStreamClosedOnReadFailure() throws Exception {
+        final FailingInputStream failing = new FailingInputStream();
+        URLStreamHandler handler = new URLStreamHandler() {
+            @Override
+            protected URLConnection openConnection(URL u) {
+                return new URLConnection(u) {
+                    @Override
+                    public void connect() {
+                    }
+
+                    @Override
+                    public InputStream getInputStream() {
+                        return failing;
+                    }
+                };
+            }
+        };
+        URL failingUrl = new URL(null, "cxf-failing://schema.xsd", handler);
+        Bus bus = mock(Bus.class);
+        ResourceManager rm = mock(ResourceManager.class);
+        when(bus.getExtension(ResourceManager.class)).thenReturn(rm);
+        when(rm.resolveResource("cxf-failing-schema.xsd", URL.class)).thenReturn(failingUrl);
+
+        WadlGenerator wg = new WadlGenerator(bus);
+        wg.setSchemaLocations(Collections.singletonList("cxf-failing-schema.xsd"));
+
+        assertTrue(failing.isClosed());
     }
 
     @Test
@@ -1083,4 +1120,21 @@ public class WadlGeneratorTest {
         
     }
 
+    private static final class FailingInputStream extends InputStream {
+        private boolean closed;
+
+        @Override
+        public int read() throws IOException {
+            throw new IOException("read failed");
+        }
+
+        @Override
+        public void close() {
+            closed = true;
+        }
+
+        boolean isClosed() {
+            return closed;
+        }
+    }
 }

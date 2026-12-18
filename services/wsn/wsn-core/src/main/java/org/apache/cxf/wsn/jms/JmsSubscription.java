@@ -26,6 +26,7 @@ import java.util.logging.Logger;
 import javax.xml.XMLConstants;
 import javax.xml.datatype.DatatypeConstants;
 import javax.xml.datatype.XMLGregorianCalendar;
+import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
@@ -213,9 +214,17 @@ public abstract class JmsSubscription extends AbstractSubscription implements Me
         try {
             TextMessage text = (TextMessage) jmsMessage;
             XMLStreamReader reader = StaxUtils.createXMLStreamReader(new StringReader(text.getText()));
-            Notify notify = (Notify) jaxbContext.createUnmarshaller()
-                    .unmarshal(reader);
-            reader.close();
+            final Notify notify;
+            try {
+                notify = (Notify) jaxbContext.createUnmarshaller()
+                        .unmarshal(reader);
+            } finally {
+                try {
+                    reader.close();
+                } catch (XMLStreamException e) {
+                    //ignoreable
+                }
+            }
             for (Iterator<NotificationMessageHolderType> ith = notify.getNotificationMessage().iterator();
                 ith.hasNext();) {
                 NotificationMessageHolderType h = ith.next();
