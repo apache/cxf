@@ -453,7 +453,7 @@ public final class InjectionUtils {
             if (PathSegment.class.isAssignableFrom(pClass)) {
                 return pClass.cast(new PathSegmentImpl(value, decoded));
             } else if (!MessageUtils.getContextualBoolean(message, IGNORE_MATRIX_PARAMETERS)) {
-                value = new PathSegmentImpl(value, false).getPath();
+                value = new PathFragment(value).getPath();
             }
         }
 
