@@ -32,6 +32,7 @@ import org.apache.cxf.rs.security.oauth2.common.Client;
 import org.apache.cxf.rs.security.oauth2.grants.AbstractGrantHandler;
 import org.apache.cxf.rs.security.oauth2.provider.OAuthServiceException;
 import org.apache.cxf.rs.security.oauth2.utils.OAuthConstants;
+import org.apache.cxf.rt.security.IdReplayCache;
 
 
 /**
@@ -44,6 +45,8 @@ public abstract class AbstractJwtHandler extends AbstractGrantHandler {
     private int ttl;
     private int clockOffset;
     private String audience;
+    private IdReplayCache<String> replayCache;
+    private boolean allowAssertionsBeyondReplayCacheTTL;
 
     protected AbstractJwtHandler(List<String> grants) {
         super(grants);
@@ -70,6 +73,10 @@ public abstract class AbstractJwtHandler extends AbstractGrantHandler {
         if (claims.getClaim(JwtConstants.CLAIM_EXPIRY) == null) {
             throw new OAuthServiceException(OAuthConstants.INVALID_GRANT);
         }
+
+        // This must be the last check, so that only an otherwise valid assertion is cached
+        JwtAssertionReplayChecker.checkReplay(replayCache, allowAssertionsBeyondReplayCacheTTL, claims,
+                                              clockOffset);
     }
 
     protected void validateIssuer(String issuer) {
@@ -127,5 +134,34 @@ public abstract class AbstractJwtHandler extends AbstractGrantHandler {
 
     public void setAudience(String audience) {
         this.audience = audience;
+    }
+
+    /**
+     * Set the cache used to detect the replay of JWT bearer assertions. If it is set, an assertion must
+     * have a "jti" claim, and is rejected if the same issuer and "jti" have already been seen, until the
+     * assertion expires. It is not set by default. A TokenReplayCache, such as the JCacheTokenReplayCache
+     * of cxf-rt-rs-security-xml, can be used.
+     * @param replayCache the replay cache
+     */
+    public void setReplayCache(IdReplayCache<String> replayCache) {
+        this.replayCache = replayCache;
+    }
+
+    public IdReplayCache<String> getReplayCache() {
+        return replayCache;
+    }
+
+    /**
+     * Whether to accept an assertion that is valid for longer than the replay cache can hold its "jti"
+     * (see IdReplayCache#getMaxTTL()). Such an assertion can be replayed once its "jti" has expired from
+     * the cache, so it is rejected by default.
+     * @param allowAssertionsBeyondReplayCacheTTL whether to accept such assertions
+     */
+    public void setAllowAssertionsBeyondReplayCacheTTL(boolean allowAssertionsBeyondReplayCacheTTL) {
+        this.allowAssertionsBeyondReplayCacheTTL = allowAssertionsBeyondReplayCacheTTL;
+    }
+
+    public boolean isAllowAssertionsBeyondReplayCacheTTL() {
+        return allowAssertionsBeyondReplayCacheTTL;
     }
 }
