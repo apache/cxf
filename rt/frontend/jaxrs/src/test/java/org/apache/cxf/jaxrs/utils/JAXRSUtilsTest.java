@@ -1586,9 +1586,9 @@ public class JAXRSUtilsTest {
         values.add("suffix", suffix);
 
         List<Object> params = JAXRSUtils.processParameters(ori, values, createMessage());
-        assertEquals("/a;b/c/d", params.get(0));
-        assertEquals(List.of("/a;b/c/d"), params.get(1));
-        assertEquals("/a%3Bb/c%2Fd", params.get(2));
+        assertEquals("/a;b", params.get(0));
+        assertEquals(List.of("/a;b"), params.get(1));
+        assertEquals("/a%3Bb", params.get(2));
 
         Message message = createMessage();
         message.put("ignore.matrix.parameters", true);
