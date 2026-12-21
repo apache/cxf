@@ -1579,6 +1579,16 @@ public class JAXRSUtilsTest {
     }
 
     @Test
+    public void testRegexPathParamWithEmptySuffix() throws Exception {
+        URITemplate template = new URITemplate("/.well-known/oauth-protected-resource{suffix:(/.*)?}");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertTrue(template.match("/.well-known/oauth-protected-resource", values));
+
+        List<Object> params = JAXRSUtils.processParameters(leadingSlashOperation(), values, createMessage());
+        assertNull(params.get(0));
+    }
+
+    @Test
     public void testRegexPathParamWithMatrixParameters() throws Exception {
         OperationResourceInfo ori = leadingSlashOperation();
         MultivaluedMap<String, String> values = new MetadataMap<>();
@@ -1586,9 +1596,9 @@ public class JAXRSUtilsTest {
         values.add("suffix", suffix);
 
         List<Object> params = JAXRSUtils.processParameters(ori, values, createMessage());
-        assertEquals("/a;b", params.get(0));
-        assertEquals(List.of("/a;b"), params.get(1));
-        assertEquals("/a%3Bb", params.get(2));
+        assertEquals("/a;b/c/d", params.get(0));
+        assertEquals(List.of("/a;b/c/d"), params.get(1));
+        assertEquals("/a%3Bb/c%2Fd", params.get(2));
 
         Message message = createMessage();
         message.put("ignore.matrix.parameters", true);

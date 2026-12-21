@@ -33,7 +33,7 @@ public class BookStoreRegex {
     public Book getBook(@PathParam("id") long id) {
         return new Book(uriInfo.getPathParameters().getFirst("type"), id);
     }
-    
+
     @Path("/path/with{suffix:.+}")
     @GET
     public Book getBookWithSuffix(@PathParam("suffix") String suffix) {

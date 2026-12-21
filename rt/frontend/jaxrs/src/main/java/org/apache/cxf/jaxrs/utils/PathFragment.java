@@ -19,26 +19,18 @@
 
 package org.apache.cxf.jaxrs.utils;
 
+import java.util.regex.Pattern;
+
 final class PathFragment {
-    private final String path;
-    // The undecoded segment, kept only when the segment is decoded. Path and matrix
-    // parameter delimiters (';', '=') must be found in the raw segment before decoding,
-    // otherwise percent-encoded "%3B" or "%3D" would turn into live delimiters.
-    private final String rawPath;
+    private static final Pattern MATRIX_PARAMETERS = Pattern.compile(";[^/]*");
 
-    PathFragment(String path) {
-        this(path, true);
+    private final String value;
+
+    PathFragment(String value) {
+        this.value = value;
     }
 
-    PathFragment(String path, boolean decode) {
-        this.path = decode ? HttpUtils.pathDecode(path) : path;
-        this.rawPath = decode ? path : null;
-    }
-
-    public String getPath() {
-        String source = rawPath == null ? path : rawPath;
-        int index = source.indexOf(';');
-        String value = index != -1 ? source.substring(0, index) : source;
-        return rawPath == null ? value : HttpUtils.pathDecode(value);
+    String getPath() {
+        return value.indexOf(';') == -1 ? value : MATRIX_PARAMETERS.matcher(value).replaceAll("");
     }
 }

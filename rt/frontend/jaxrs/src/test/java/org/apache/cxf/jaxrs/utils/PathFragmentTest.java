@@ -35,13 +35,13 @@ public class PathFragmentTest {
     @Test
     public void testStripsMatrixParametersPerSegment() {
         assertEquals("a", new PathFragment("a;x=1;y=2").getPath());
-        assertEquals("a", new PathFragment("a;x=1/b").getPath());
-        assertEquals("/a", new PathFragment("/a;x=1/b;y=2").getPath());
-        assertEquals("/a", new PathFragment("/a;x=1/;flag/b;/").getPath());
+        assertEquals("a/b", new PathFragment("a;x=1/b").getPath());
+        assertEquals("/a/b", new PathFragment("/a;x=1/b;y=2").getPath());
+        assertEquals("/a//b/", new PathFragment("/a;x=1/;flag/b;/").getPath());
     }
 
     @Test
     public void testEncodedDelimiters() {
-        assertEquals("/a;b", new PathFragment("/a%3Bb;x=1%2F2/c%2Fd;y=2").getPath());
+        assertEquals("/a%3Bb/c%2Fd", new PathFragment("/a%3Bb;x=1%2F2/c%2Fd;y=2").getPath());
     }
 }
