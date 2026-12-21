@@ -23,6 +23,7 @@ import java.io.IOException;
 
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Response;
@@ -61,6 +62,14 @@ public class BookStore {
         };
     }
     
+    @POST
+    @Path("/echo")
+    @Consumes("text/plain")
+    @Produces("text/plain")
+    public String echo(String bookName) {
+        return bookName;
+    }
+
     @TRACE
     @Produces("application/xml")
     @Consumes("application/xml")

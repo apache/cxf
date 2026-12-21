@@ -26,6 +26,7 @@ import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 
 import javax.net.ssl.KeyManager;
 import javax.net.ssl.KeyManagerFactory;
@@ -120,6 +121,19 @@ public class SSLNettyClientTest extends AbstractBusClientServerTestBase {
         // need to check the result here
         assertEquals("Hello, finally!", handler.getResponse().getResponseType());
 
+    }
+
+    @Test
+    public void testHttp2FallbackToHttp11() throws Exception {
+        URL wsdl = SSLNettyClientTest.class.getResource("/wsdl/hello_world.wsdl");
+        Greeter port = new SOAPService(wsdl).getSoapPort();
+        setupTLS(port, true);
+        setAddress(port, address);
+        // the client offers HTTP/2, but the (Jetty) server only supports HTTP/1.1: ALPN falls back to it
+        ((NettyHttpConduit) ClientProxy.getClient(port).getConduit()).getClient().setVersion("2.0");
+        GreetMeResponse resp = port.greetMeAsync("fallback").get(10, TimeUnit.SECONDS);
+        assertEquals("Hello fallback", resp.getResponseType());
+        ((java.io.Closeable) port).close();
     }
 
     @Test
