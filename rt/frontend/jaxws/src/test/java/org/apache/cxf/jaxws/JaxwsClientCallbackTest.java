@@ -30,6 +30,7 @@ import java.util.concurrent.TimeoutException;
 
 import jakarta.xml.ws.AsyncHandler;
 import jakarta.xml.ws.Response;
+import jakarta.xml.ws.WebServiceException;
 import org.apache.cxf.message.MessageImpl;
 
 import org.junit.After;
@@ -190,6 +191,29 @@ public class JaxwsClientCallbackTest {
         ExecutionException ex = assertThrows(ExecutionException.class, () -> callback.get(5, TimeUnit.SECONDS));
         assertThat(ex.getCause(), sameInstance(cause));
         assertThat(cause.getSuppressed(), equalTo(new Throwable[] {handlerException}));
+        assertThat(callback.isCancelled(), equalTo(false));
+        assertThat(callback.isDone(), equalTo(true));
+    }
+
+    @Test
+    public void testHandleExceptionMapThrowableThrows() throws Exception {
+        final RuntimeException mappingException = new WebServiceException("mapping failed");
+        callback = new JaxwsClientCallback<String>(handler, null) {
+            @Override
+            protected Throwable mapThrowable(Throwable t) {
+                throw mappingException;
+            }
+        };
+
+        final RuntimeException cause = new RuntimeException("invocation failed");
+        final CyclicBarrier barrier = new CyclicBarrier(2);
+        schedule(barrier, () -> callback.handleException(ctx, cause));
+        barrier.await(5, TimeUnit.SECONDS);
+
+        // The future has to complete even if mapping the exception fails
+        ExecutionException ex = assertThrows(ExecutionException.class, () -> callback.get(5, TimeUnit.SECONDS));
+        assertThat(ex.getCause(), sameInstance(cause));
+        assertThat(cause.getSuppressed(), equalTo(new Throwable[] {mappingException}));
         assertThat(callback.isCancelled(), equalTo(false));
         assertThat(callback.isDone(), equalTo(true));
     }

@@ -190,7 +190,7 @@ public class JaxWsClientProxy extends org.apache.cxf.frontend.ClientProxy implem
             try {
                 SOAPFault soapFault = createSoapFault((SOAPBinding)getBinding(), ex);
                 if (soapFault == null) {
-                    throw new WebServiceException(ex);
+                    return new WebServiceException(ex);
                 }
                 SOAPFaultException exception = new SOAPFaultException(soapFault);
                 if (ex instanceof Fault && ex.getCause() != null) {
