@@ -158,10 +158,9 @@ public class NettyHttpClientPipelineFactory extends ChannelInitializer<Channel> 
                             p.addLast(settingsHandler);
                             p.addLast("client", responseHandler);
                         } else if (ApplicationProtocolNames.HTTP_1_1.equals(protocol)) {
-                            p.addLast("decoder", new HttpResponseDecoder());
-                            p.addLast("aggregator", new HttpObjectAggregator(maxContentLength));
-                            p.addLast("encoder", new HttpRequestEncoder());
-                            p.addLast("chunkedWriter", new ChunkedWriteHandler());
+                            // the server does not support HTTP/2: fall back to HTTP/1.1 (the read
+                            // timeout handler is already in the pipeline)
+                            configureHttp11(p, responseHandler, false);
                             readyFuture.setSuccess(null);
                         } else {
                             ctx.close();
@@ -192,16 +191,25 @@ public class NettyHttpClientPipelineFactory extends ChannelInitializer<Channel> 
                 readyFuture.setSuccess(null);
             }
         } else {
-            pipeline.addLast("decoder", new HttpResponseDecoder());
-            pipeline.addLast("aggregator", new HttpObjectAggregator(maxContentLength));
-            pipeline.addLast("encoder", new HttpRequestEncoder());
-            pipeline.addLast("chunkedWriter", new ChunkedWriteHandler());
-            if (readTimeout > 0) {
-                pipeline.addLast("readTimeoutHandler", new ReadTimeoutHandler(readTimeout, TimeUnit.MILLISECONDS));
-            }
-            pipeline.addLast("client", responseHandler);
+            configureHttp11(pipeline, responseHandler, true);
             readyFuture.setSuccess(null);
         }
+    }
+
+    /**
+     * Adds the HTTP/1.1 handlers to the pipeline, ending with the handler that sends the requests
+     * and receives the responses.
+     */
+    private void configureHttp11(ChannelPipeline pipeline, NettyHttpClientHandler responseHandler,
+                                 boolean addReadTimeoutHandler) {
+        pipeline.addLast("decoder", new HttpResponseDecoder());
+        pipeline.addLast("aggregator", new HttpObjectAggregator(maxContentLength));
+        pipeline.addLast("encoder", new HttpRequestEncoder());
+        pipeline.addLast("chunkedWriter", new ChunkedWriteHandler());
+        if (addReadTimeoutHandler && readTimeout > 0) {
+            pipeline.addLast("readTimeoutHandler", new ReadTimeoutHandler(readTimeout, TimeUnit.MILLISECONDS));
+        }
+        pipeline.addLast("client", responseHandler);
     }
 
     ChannelFuture whenReady(Channel channel) {

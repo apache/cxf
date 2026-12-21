@@ -84,6 +84,24 @@ public abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClie
     }
 
     @Test
+    public void testPostBookWithHttp2() throws Exception {
+        // a request with a body must only be sent once the connection is ready (over TLS, once
+        // the protocol has been negotiated)
+        final WebClient client = createWebClient("/web/bookstore/echo", true);
+        assertThat(WebClient.getConfig(client).getHttpConduit(), instanceOf(NettyHttpConduit.class));
+
+        final Response response = client
+            .type("text/plain")
+            .accept("text/plain")
+            .post("CXF in Action");
+
+        assertThat(response.getStatus(), equalTo(200));
+        assertEquals("CXF in Action", response.readEntity(String.class));
+
+        client.close();
+    }
+
+    @Test
     public void testBookEncodedWithHttp2() throws Exception {
         final WebClient client = createWebClient("/web/bookstore/book%20names", true);
         assertThat(WebClient.getConfig(client).getHttpConduit(), instanceOf(NettyHttpConduit.class));
