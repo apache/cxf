@@ -112,6 +112,8 @@ public class HTTPSProxyAuthConduitTest extends HTTPSConduitTest {
         auth.setUserName("CXF");
         auth.setPassword("password");
         cond.setProxyAuthorization(auth);
+
+        client.getRequestContext().put(HTTPConduit.FORCE_PREEMPTIVE_PROXY_AUTHORIZATION, Boolean.TRUE);
     }
 
     public void resetProxyCount() {

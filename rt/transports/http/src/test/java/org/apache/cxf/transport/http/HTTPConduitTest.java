@@ -32,6 +32,7 @@ import java.util.concurrent.RejectedExecutionException;
 import org.apache.cxf.Bus;
 import org.apache.cxf.bus.extension.ExtensionManagerBus;
 import org.apache.cxf.configuration.security.AuthorizationPolicy;
+import org.apache.cxf.configuration.security.ProxyAuthorizationPolicy;
 import org.apache.cxf.endpoint.Endpoint;
 import org.apache.cxf.endpoint.EndpointImpl;
 import org.apache.cxf.helpers.CastUtils;
@@ -52,6 +53,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -283,5 +285,56 @@ public class HTTPConduitTest {
         } catch (Exception ex) {
             throw ex;
         }
+    }
+    
+/**
+     * Proxy-Authorization carries the proxy credentials and is hop-by-hop:
+     * it may only be placed in the request headers for a plain HTTP request
+     * that is actually routed through the configured proxy. For https the
+     * proxy only sees the CONNECT tunnel, and hosts matching nonProxyHosts
+     * connect directly, so in both cases the header would leak the proxy
+     * credentials to the origin server.
+     */
+    @Test
+    public void testProxyAuthorizationHeaderOnlySentViaProxy() throws Exception {
+        Bus bus = new ExtensionManagerBus();
+        EndpointInfo ei = new EndpointInfo();
+        ei.setAddress("http://nowhere.com/bar/foo");
+        HTTPConduit conduit = new URLConnectionHTTPConduit(bus, ei, null);
+        conduit.finalizeConfig();
+
+        ProxyAuthorizationPolicy proxyAuthPolicy = new ProxyAuthorizationPolicy();
+        proxyAuthPolicy.setUserName("proxyUser");
+        proxyAuthPolicy.setPassword("proxyPass");
+        conduit.setProxyAuthorization(proxyAuthPolicy);
+        conduit.setAuthSupplier(new DefaultBasicAuthSupplier());
+        conduit.setProxyAuthSupplier(new DefaultBasicAuthSupplier());
+
+        HTTPClientPolicy clientPolicy = new HTTPClientPolicy();
+        clientPolicy.setProxyServer("proxy.example.com");
+        clientPolicy.setProxyServerPort(3128);
+        clientPolicy.setNonProxyHosts("localhost|*.internal.example.com");
+        conduit.setClient(clientPolicy);
+
+        // Plain http routed through the configured proxy: the proxy sees
+        // the request headers and consumes Proxy-Authorization.
+        Message viaProxy = getNewMessage();
+        conduit.setHeadersByAuthorizationPolicy(viaProxy, new URI("http://nowhere.com/bar/foo"));
+        assertTrue("Proxy-Authorization expected for plain http via the proxy",
+                   Headers.getSetProtocolHeaders(viaProxy).containsKey("Proxy-Authorization"));
+
+        // https is tunneled through CONNECT: the header would go end-to-end
+        // to the origin server. Scheme check must be case-insensitive.
+        Message httpsMessage = getNewMessage();
+        conduit.setHeadersByAuthorizationPolicy(httpsMessage, new URI("HTTPS://nowhere.com/bar/foo"));
+        assertFalse("Proxy-Authorization must not be sent through a CONNECT tunnel",
+                    Headers.getSetProtocolHeaders(httpsMessage).containsKey("Proxy-Authorization"));
+
+        // Hosts matching nonProxyHosts connect directly to the origin server.
+        Message directMessage = getNewMessage();
+        conduit.setHeadersByAuthorizationPolicy(directMessage,
+                                                new URI("http://host.internal.example.com/foo"));
+        assertFalse("Proxy-Authorization must not be sent on a direct connection",
+                    Headers.getSetProtocolHeaders(directMessage).containsKey("Proxy-Authorization"));
     }
 }
