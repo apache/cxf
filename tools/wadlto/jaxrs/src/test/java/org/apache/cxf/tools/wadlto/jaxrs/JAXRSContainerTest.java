@@ -27,9 +27,14 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -951,6 +956,74 @@ public class JAXRSContainerTest extends ProcessorTestBase {
             assertEquals("A____PWNED5__", values[0].toString());
             assertEquals("B_1__STATIC__C", values[1].toString());
         }
+    }
+
+    @Test
+    public void testJavaParamTypes() throws Exception {
+        JAXRSContainer container = new JAXRSContainer(null);
+
+        ToolContext context = new ToolContext();
+        context.put(WadlToolConstants.CFG_OUTPUTDIR, output.getCanonicalPath());
+        context.put(WadlToolConstants.CFG_WADLURL, getLocation("/wadl/javaParamTypes.xml"));
+        context.put(WadlToolConstants.CFG_COMPILE, "true");
+
+        container.setContext(context);
+        container.execute();
+
+        try (URLClassLoader loader = new URLClassLoader(new URL[]{output.toURI().toURL()})) {
+            Class<?> resource = loader.loadClass("application.BookStore");
+            Method m = resource.getMethod("getBooks", Integer.class, String[].class, long[].class,
+                                          Map.class, List.class);
+            assertEquals("java.util.Map<java.lang.String, java.lang.Integer>",
+                         m.getGenericParameterTypes()[3].getTypeName());
+            assertEquals("java.util.List<java.lang.String[]>", m.getGenericParameterTypes()[4].getTypeName());
+        }
+    }
+
+    @Test
+    public void testClassNameCollisionIsLogged() throws Exception {
+        List<String> warnings = generateAndCollectWarnings("/wadl/classNameCollision.xml");
+
+        List<File> javaFiles = FileUtils.getFilesRecurseUsingSuffix(output, ".java");
+        assertEquals(1, javaFiles.size());
+        assertTrue(checkContains(javaFiles, "application.A_b.java"));
+        assertEquals(1, warnings.size());
+        assertEquals("WADL resource \"a;b\" and resource \"a_b\" both map to the Java class application.A_b,"
+                     + " only one of them is generated", warnings.get(0));
+    }
+
+    private List<String> generateAndCollectWarnings(String wadl) throws Exception {
+        List<String> warnings = new ArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord rec) {
+                if (rec.getLevel() == Level.WARNING) {
+                    warnings.add(rec.getMessage());
+                }
+            }
+            @Override
+            public void flush() {
+            }
+            @Override
+            public void close() {
+            }
+        };
+        Logger logger = Logger.getLogger(SourceGenerator.class.getName());
+        logger.addHandler(handler);
+        try {
+            JAXRSContainer container = new JAXRSContainer(null);
+
+            ToolContext context = new ToolContext();
+            context.put(WadlToolConstants.CFG_OUTPUTDIR, output.getCanonicalPath());
+            context.put(WadlToolConstants.CFG_WADLURL, getLocation(wadl));
+            context.put(WadlToolConstants.CFG_COMPILE, "true");
+
+            container.setContext(context);
+            container.execute();
+        } finally {
+            logger.removeHandler(handler);
+        }
+        return warnings;
     }
 
     @Test
