@@ -128,7 +128,17 @@ class JaxwsClientCallback<T> extends ClientCallback {
             }
         }
 
-        delegate.completeExceptionally(mapThrowable(ex));
+        Throwable mapped;
+        try {
+            mapped = mapThrowable(ex);
+        } catch (Throwable t) {
+            // The future has to complete even if mapping the exception fails, otherwise waiting threads hang forever
+            if (t != ex) {
+                ex.addSuppressed(t);
+            }
+            mapped = ex;
+        }
+        delegate.completeExceptionally(mapped);
         
         synchronized (this) {
             notifyAll();
