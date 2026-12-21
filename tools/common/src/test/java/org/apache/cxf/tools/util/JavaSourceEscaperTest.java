@@ -57,4 +57,24 @@ public class JavaSourceEscaperTest {
         assertEquals("&#92;u002a/", JavaSourceEscaper.escapeJavaDocContent("\\u002a/"));
         assertSame("plain", JavaSourceEscaper.escapeJavaDocContent("plain"));
     }
+
+    @Test
+    public void testToIdentifier() {
+        assertNull(JavaSourceEscaper.toIdentifier(null));
+        assertSame("getBook", JavaSourceEscaper.toIdentifier("getBook"));
+        assertEquals("get____static__void_a", JavaSourceEscaper.toIdentifier("get(){}static{}void a"));
+        assertEquals("______TRAVERSED", JavaSourceEscaper.toIdentifier("../../TRAVERSED"));
+        assertEquals("_1abc", JavaSourceEscaper.toIdentifier("1abc"));
+        assertEquals("_class", JavaSourceEscaper.toIdentifier("class"));
+        assertEquals("a_b", JavaSourceEscaper.toIdentifier("a\"b"));
+        assertEquals("a_b", JavaSourceEscaper.toIdentifier("a\0b"));
+    }
+
+    @Test
+    public void testToQualifiedName() {
+        assertNull(JavaSourceEscaper.toQualifiedName(null));
+        assertSame("org.apache.cxf", JavaSourceEscaper.toQualifiedName("org.apache.cxf"));
+        assertEquals("org._class.a_b", JavaSourceEscaper.toQualifiedName("org..class.a;b"));
+        assertEquals("__._etc", JavaSourceEscaper.toQualifiedName("../../etc"));
+    }
 }
