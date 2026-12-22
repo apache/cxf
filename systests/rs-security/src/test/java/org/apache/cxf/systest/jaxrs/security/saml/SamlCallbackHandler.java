@@ -61,6 +61,7 @@ public class SamlCallbackHandler implements CallbackHandler {
     private String confirmationMethod = SAML2Constants.CONF_SENDER_VOUCHES;
     private String signatureAlgorithm;
     private String digestAlgorithm;
+    private boolean oneTimeUse;
     private boolean signAssertion;
 
     public SamlCallbackHandler() {
@@ -129,6 +130,7 @@ public class SamlCallbackHandler implements CallbackHandler {
                 audienceRestriction.setAudienceURIs(Collections.singletonList("https://sp.example.com/SAML2"));
                 conditions.setAudienceRestrictions(Collections.singletonList(audienceRestriction));
 
+                conditions.setOneTimeUse(oneTimeUse);
                 callback.setConditions(conditions);
 
                 AuthDecisionStatementBean authDecBean = new AuthDecisionStatementBean();
@@ -215,6 +217,10 @@ public class SamlCallbackHandler implements CallbackHandler {
 
     public void setSignAssertion(boolean signAssertion) {
         this.signAssertion = signAssertion;
+    }
+
+    public void setOneTimeUse(boolean oneTimeUse) {
+        this.oneTimeUse = oneTimeUse;
     }
 
 }
