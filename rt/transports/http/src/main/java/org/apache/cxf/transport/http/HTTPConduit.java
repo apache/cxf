@@ -884,6 +884,18 @@ public abstract class HTTPConduit
         }
     }
 
+
+    /**
+     * Returns true if Proxy-Authorization is required for particular HTTP
+     * scheme and conduit implementation.
+     * 
+     * @param uri URI to check
+     * @return
+     */
+    protected boolean proxyAuthorizationHeaderRequired(final Proxy proxy, final URI uri) {
+        return proxy != null && proxy.type() == Proxy.Type.HTTP;
+    }
+
     /**
      * Proxy-Authorization carries the credentials of the configured proxy and is
      * a hop-by-hop header: it may only be sent as a request header for a plain
@@ -900,12 +912,8 @@ public abstract class HTTPConduit
             return true;
         }
 
-        if (!"http".equalsIgnoreCase(currentURI.getScheme())) {
-            return false;
-        }
-
         final Proxy proxy = proxyFactory.createProxy(getClient(message), currentURI);
-        return proxy != null && proxy.type() == Proxy.Type.HTTP;
+        return proxyAuthorizationHeaderRequired(proxy, currentURI);
     }
 
     /**

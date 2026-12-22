@@ -138,6 +138,15 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
     }
 
     @Override
+    protected boolean proxyAuthorizationHeaderRequired(final Proxy proxy, final URI uri) {
+        if (!"http".equalsIgnoreCase(uri.getScheme())) {
+            return false;
+        } else {
+            return super.proxyAuthorizationHeaderRequired(proxy, uri);
+        }
+    }
+
+    @Override
     protected void setupConnection(Message message, Address address, HTTPClientPolicy csPolicy) throws IOException {
         if (factory.isShutdown()) {
             message.put(USE_ASYNC, Boolean.FALSE);

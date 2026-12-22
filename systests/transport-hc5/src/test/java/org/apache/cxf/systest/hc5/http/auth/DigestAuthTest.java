@@ -158,7 +158,7 @@ public class DigestAuthTest extends AbstractBusClientServerTestBase {
         client.setReceiveTimeout(600000);
         cond.setClient(client);
 
-        if (expectProxyAuthorization) {
+        if (expectProxyAuthorization || https) {
             final ProxyAuthorizationPolicy proxyAuthorizationPolicy = new ProxyAuthorizationPolicy();
             proxyAuthorizationPolicy.setAuthorization("<token>");
             proxyAuthorizationPolicy.setAuthorizationType("Bearer");

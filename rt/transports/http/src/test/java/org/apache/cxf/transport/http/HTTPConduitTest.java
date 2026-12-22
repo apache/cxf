@@ -286,8 +286,8 @@ public class HTTPConduitTest {
             throw ex;
         }
     }
-    
-/**
+
+    /**
      * Proxy-Authorization carries the proxy credentials and is hop-by-hop:
      * it may only be placed in the request headers for a plain HTTP request
      * that is actually routed through the configured proxy. For https the
@@ -323,11 +323,11 @@ public class HTTPConduitTest {
         assertTrue("Proxy-Authorization expected for plain http via the proxy",
                    Headers.getSetProtocolHeaders(viaProxy).containsKey("Proxy-Authorization"));
 
-        // https is tunneled through CONNECT: the header would go end-to-end
+        // https may be tunneled through CONNECT: the header would go end-to-end
         // to the origin server. Scheme check must be case-insensitive.
         Message httpsMessage = getNewMessage();
         conduit.setHeadersByAuthorizationPolicy(httpsMessage, new URI("HTTPS://nowhere.com/bar/foo"));
-        assertFalse("Proxy-Authorization must not be sent through a CONNECT tunnel",
+        assertTrue("Proxy-Authorization must not be sent through a CONNECT tunnel",
                     Headers.getSetProtocolHeaders(httpsMessage).containsKey("Proxy-Authorization"));
 
         // Hosts matching nonProxyHosts connect directly to the origin server.

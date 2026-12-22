@@ -34,6 +34,7 @@ import jakarta.xml.ws.Endpoint;
 import jakarta.xml.ws.Response;
 import org.apache.cxf.Bus;
 import org.apache.cxf.BusFactory;
+import org.apache.cxf.configuration.security.ProxyAuthorizationPolicy;
 import org.apache.cxf.continuations.Continuation;
 import org.apache.cxf.continuations.ContinuationProvider;
 import org.apache.cxf.endpoint.Client;
@@ -45,7 +46,9 @@ import org.apache.cxf.message.MessageImpl;
 import org.apache.cxf.testutil.common.AbstractBusClientServerTestBase;
 import org.apache.cxf.transport.http.HTTPConduit;
 import org.apache.cxf.transport.http.HTTPConduitFactory;
+import org.apache.cxf.transport.http.Headers;
 import org.apache.cxf.transport.http.asyncclient.hc5.AsyncHttpResponseWrapperFactory.AsyncHttpResponseWrapper;
+import org.apache.cxf.transport.http.auth.DefaultBasicAuthSupplier;
 import org.apache.cxf.transports.http.configuration.HTTPClientPolicy;
 import org.apache.cxf.workqueue.AutomaticWorkQueueImpl;
 import org.apache.cxf.workqueue.WorkQueueManager;
@@ -62,6 +65,7 @@ import org.junit.Test;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
 
@@ -406,5 +410,46 @@ public class AsyncHTTPConduitTest extends AbstractBusClientServerTestBase {
 
         final CXFHttpRequest e = message.get(CXFHttpRequest.class);
         assertEquals("http://localhost:" + PORT + "/?param1=value1&param2=value2", e.getUri().toString());
+    }
+
+    /**
+     * Proxy-Authorization carries the proxy credentials and is hop-by-hop:
+     * it may only be placed in the request headers for a plain HTTP request
+     * that is actually routed through the configured proxy. For https the
+     * proxy only sees the CONNECT tunnel, and hosts matching nonProxyHosts
+     * connect directly, so in both cases the header would leak the proxy
+     * credentials to the origin server.
+     */
+    @Test
+    public void testProxyAuthorizationHeaderOnlySentViaProxy() throws Exception {
+        final String address = "https://localhost:" + PORT + "?param1=value1&param2=value2";
+        final Greeter greeter = new SOAPService().getSoapPort();
+        setAddress(greeter, address);
+
+        final AsyncHTTPConduit conduit = (AsyncHTTPConduit)ClientProxy.getClient(greeter).getConduit();
+        ProxyAuthorizationPolicy proxyAuthPolicy = new ProxyAuthorizationPolicy();
+        proxyAuthPolicy.setUserName("proxyUser");
+        proxyAuthPolicy.setPassword("proxyPass");
+        conduit.setProxyAuthorization(proxyAuthPolicy);
+        conduit.setAuthSupplier(new DefaultBasicAuthSupplier());
+        conduit.setProxyAuthSupplier(new DefaultBasicAuthSupplier());
+
+        HTTPClientPolicy clientPolicy = new HTTPClientPolicy();
+        clientPolicy.setProxyServer("proxy.example.com");
+        clientPolicy.setProxyServerPort(3128);
+        clientPolicy.setNonProxyHosts("localhost|*.internal.example.com");
+        conduit.setClient(clientPolicy);
+
+        // https is tunneled through CONNECT: the header would go end-to-end
+        // to the origin server. Scheme check must be case-insensitive.
+        final MessageImpl message = new MessageImpl();
+        message.put(AsyncHTTPConduit.USE_ASYNC, AsyncHTTPConduitFactory.UseAsyncPolicy.ALWAYS);
+
+        final Exchange exchange = new ExchangeImpl();
+        message.setExchange(exchange);
+        conduit.prepare(message);
+
+        assertFalse("Proxy-Authorization must not be sent through a CONNECT tunnel",
+                    Headers.getSetProtocolHeaders(message).containsKey("Proxy-Authorization"));
     }
 }
