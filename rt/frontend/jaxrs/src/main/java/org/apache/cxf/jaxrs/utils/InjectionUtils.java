@@ -453,7 +453,9 @@ public final class InjectionUtils {
             if (PathSegment.class.isAssignableFrom(pClass)) {
                 return pClass.cast(new PathSegmentImpl(value, decoded));
             } else if (!MessageUtils.getContextualBoolean(message, IGNORE_MATRIX_PARAMETERS)) {
-                value = new PathSegmentImpl(value, false).getPath();
+                // The value may span several path segments (fe, /.well-known/resource{suffix:(/.*)?}),
+                // so keep all slashes and only strip the matrix parameters of each segment.
+                value = new PathFragment(value).getPath();
             }
         }
 
