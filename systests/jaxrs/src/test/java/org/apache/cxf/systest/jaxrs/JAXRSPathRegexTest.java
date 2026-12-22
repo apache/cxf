@@ -151,25 +151,23 @@ public class JAXRSPathRegexTest extends AbstractBusClientServerTestBase {
     @Test
     public void testWebClientPathRegularExpressionSuffix() throws Exception {
         String endpointAddress = "http://localhost:" + PORT + "/regex/book/";
-        try (WebClient client = WebClient.create(endpointAddress)) {
-            final Book book = client.path("/path/with/a/b/c/d")
-                .accept("application/xml")
-                .get()
-                .readEntity(Book.class);
-            assertThat(book.getName(), equalTo("/a/b/c/d"));
-        }
+        final WebClient client = WebClient.create(endpointAddress);
+        final Book book = client.path("/path/with/a/b/c/d")
+            .accept("application/xml")
+            .get()
+            .readEntity(Book.class);
+        assertThat(book.getName(), equalTo("/a/b/c/d"));
     }
 
     @Test
     public void testWebClientPathRegularExpressionSuffixWithMatrixParameters() throws Exception {
         String endpointAddress = "http://localhost:" + PORT + "/regex/book/";
-        try (WebClient client = WebClient.create(endpointAddress)) {
-            final Book book = client.path("/path/with/a;x=1/b;y=2/c")
-                .accept("application/xml")
-                .get()
-                .readEntity(Book.class);
-            assertThat(client.getCurrentURI().getRawPath(), equalTo("/regex/book/path/with/a;x=1/b;y=2/c"));
-            assertThat(book.getName(), equalTo("/a/b/c"));
-        }
+        final WebClient client = WebClient.create(endpointAddress);
+        final Book book = client.path("/path/with/a;x=1/b;y=2/c")
+            .accept("application/xml")
+            .get()
+            .readEntity(Book.class);
+        assertThat(client.getCurrentURI().getRawPath(), equalTo("/regex/book/path/with/a;x=1/b;y=2/c"));
+        assertThat(book.getName(), equalTo("/a/b/c"));
     }
 }
