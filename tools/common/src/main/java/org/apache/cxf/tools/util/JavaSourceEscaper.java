@@ -19,6 +19,8 @@
 
 package org.apache.cxf.tools.util;
 
+import javax.lang.model.SourceVersion;
+
 /**
  * Escaping for values taken from a WSDL, WADL or other contract and written
  * into generated Java source. Such values must never be able to change the
@@ -89,6 +91,48 @@ public final class JavaSourceEscaper {
             }
         }
         return sb == null ? s : sb.toString();
+    }
+
+    /**
+     * Turn a name taken from a contract into a valid Java identifier. A name that
+     * already is one is returned unchanged; otherwise characters that cannot appear
+     * in an identifier become '_', and a '_' is prepended when the name starts with
+     * a character that cannot start one or is a reserved word.
+     */
+    public static String toIdentifier(String name) {
+        if (name == null || name.isEmpty()) {
+            return name;
+        }
+        StringBuilder sb = new StringBuilder(name.length() + 1);
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            sb.append(Character.isJavaIdentifierPart(c) && !Character.isIdentifierIgnorable(c) ? c : '_');
+        }
+        if (!Character.isJavaIdentifierStart(sb.charAt(0)) || SourceVersion.isKeyword(sb)) {
+            sb.insert(0, '_');
+        }
+        return sb.length() == name.length() && name.contentEquals(sb) ? name : sb.toString();
+    }
+
+    /**
+     * Turn a dot-separated name taken from a contract into a valid qualified Java
+     * name (such as a package name) by applying {@link #toIdentifier(String)} to
+     * every part. Empty parts are dropped.
+     */
+    public static String toQualifiedName(String name) {
+        if (name == null || name.isEmpty()) {
+            return name;
+        }
+        StringBuilder sb = new StringBuilder(name.length() + 4);
+        for (String part : name.split("\\.")) {
+            if (!part.isEmpty()) {
+                if (sb.length() > 0) {
+                    sb.append('.');
+                }
+                sb.append(toIdentifier(part));
+            }
+        }
+        return name.contentEquals(sb) ? name : sb.toString();
     }
 
     /**
