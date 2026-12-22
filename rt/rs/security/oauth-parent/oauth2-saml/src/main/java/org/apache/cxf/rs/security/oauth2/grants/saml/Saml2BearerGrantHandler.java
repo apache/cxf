@@ -53,6 +53,7 @@ import org.apache.cxf.rs.security.oauth2.saml.Constants;
 import org.apache.cxf.rs.security.oauth2.saml.SamlOAuthValidator;
 import org.apache.cxf.rs.security.oauth2.utils.OAuthConstants;
 import org.apache.cxf.rs.security.oauth2.utils.OAuthUtils;
+import org.apache.cxf.rs.security.saml.SamlOneTimeUseValidator;
 import org.apache.cxf.rs.security.saml.authorization.SecurityContextProvider;
 import org.apache.cxf.rs.security.saml.authorization.SecurityContextProviderImpl;
 import org.apache.cxf.rt.security.SecurityConstants;
@@ -230,6 +231,11 @@ public class Saml2BearerGrantHandler extends AbstractGrantHandler {
                 samlValidator.validate(credential, data);
             }
             samlOAuthValidator.validate(message, assertion);
+
+            // This must be the last check, so that only an otherwise valid assertion is cached
+            if (samlValidator != null) {
+                SamlOneTimeUseValidator.validateOneTimeUse(message, assertion, data, samlValidator);
+            }
         } catch (Exception ex) {
             throw new OAuthServiceException(OAuthConstants.INVALID_GRANT, ex);
         }

@@ -242,7 +242,60 @@ public class JAXRSOAuth2Test extends AbstractBusClientServerTestBase {
         }
     }
 
+    // A "OneTimeUse" grant assertion can only be used once, even if no replay cache is configured
+    @Test
+    public void testSAML2BearerGrantOneTimeUse() throws Exception {
+        String address = "https://localhost:" + port + "/oauth2/token";
+        Consumer consumer = new Consumer("alice", "alice");
+
+        Saml2BearerGrant grant = new Saml2BearerGrant(createSignedAssertion(address, false, false));
+        for (int i = 0; i < 2; i++) {
+            assertNotNull(OAuthClientUtils.getAccessToken(createWebClient(address), consumer, grant, false)
+                          .getTokenKey());
+        }
+
+        Saml2BearerGrant oneTimeGrant = new Saml2BearerGrant(createSignedAssertion(address, false, true));
+        assertNotNull(OAuthClientUtils.getAccessToken(createWebClient(address), consumer, oneTimeGrant, false)
+                      .getTokenKey());
+        try {
+            OAuthClientUtils.getAccessToken(createWebClient(address), consumer, oneTimeGrant, false);
+            fail("Failure expected on a replayed OneTimeUse SAML2 bearer grant");
+        } catch (OAuthServiceException ex) {
+            assertEquals(OAuthConstants.INVALID_GRANT, ex.getError().getError());
+        }
+    }
+
+    // A "OneTimeUse" client authentication assertion can only be used once, even if no replay cache is
+    // configured
+    @Test
+    public void testSAML2BearerAuthenticationOneTimeUse() throws Exception {
+        String address = "https://localhost:" + port + "/oauth2-auth/token";
+
+        String assertion = createSignedAssertion(address, true, false);
+        assertEquals(200, authenticateWithAssertion(address, assertion));
+        assertEquals(200, authenticateWithAssertion(address, assertion));
+
+        assertion = createSignedAssertion(address, true, true);
+        assertEquals(200, authenticateWithAssertion(address, assertion));
+        assertEquals(401, authenticateWithAssertion(address, assertion));
+    }
+
+    private int authenticateWithAssertion(String address, String assertion) {
+        Form form = new Form();
+        form.param(OAuthConstants.GRANT_TYPE, "custom_grant");
+        form.param(Constants.CLIENT_AUTH_ASSERTION_TYPE, Constants.CLIENT_AUTH_SAML2_BEARER);
+        form.param(Constants.CLIENT_AUTH_ASSERTION_PARAM, Base64UrlUtility.encode(assertion));
+        try (Response response = createWebClient(address).form(form)) {
+            return response.getStatus();
+        }
+    }
+
     private String createSignedAssertion(String audienceURI, boolean clientAuthentication) throws Exception {
+        return createSignedAssertion(audienceURI, clientAuthentication, false);
+    }
+
+    private String createSignedAssertion(String audienceURI, boolean clientAuthentication, boolean oneTimeUse)
+        throws Exception {
         Crypto crypto = new CryptoLoader().loadCrypto(CRYPTO_RESOURCE_PROPERTIES);
         SelfSignInfo signInfo = new SelfSignInfo(crypto, "alice", "password");
 
@@ -250,6 +303,7 @@ public class JAXRSOAuth2Test extends AbstractBusClientServerTestBase {
         if (clientAuthentication) {
             samlCallbackHandler.setIssuer("alice");
         }
+        samlCallbackHandler.setOneTimeUse(oneTimeUse);
         samlCallbackHandler.setAudience(audienceURI);
         SamlAssertionWrapper assertionWrapper = SAMLUtils.createAssertion(samlCallbackHandler, signInfo);
         Document doc = DOMUtils.newDocument();

@@ -182,8 +182,13 @@ public abstract class AbstractSamlInHandler implements ContainerRequestFilter {
                 samlValidator.validate(credential, data);
             }
 
-
             checkSubjectConfirmationData(message, assertion);
+
+            // This must be the last check, so that only an otherwise valid assertion is cached
+            if (samlValidator != null) {
+                SamlOneTimeUseValidator.validateOneTimeUse(message, assertion, data, samlValidator);
+            }
+
             setSecurityContext(message, assertion);
 
         } catch (Exception ex) {
