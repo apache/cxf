@@ -19,30 +19,18 @@
 package org.apache.cxf.systest.hc5.http.auth;
 
 import java.net.URL;
-import java.security.KeyStore;
 
-import org.apache.cxf.common.classloader.ClassLoaderUtils;
 import org.apache.cxf.testutil.common.AbstractBusTestServerBase;
-import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
 import org.eclipse.jetty.ee11.webapp.WebAppContext;
-import org.eclipse.jetty.http.HttpVersion;
 import org.eclipse.jetty.security.HashLoginService;
 import org.eclipse.jetty.security.LoginService;
 import org.eclipse.jetty.server.Handler;
-import org.eclipse.jetty.server.HttpConfiguration;
-import org.eclipse.jetty.server.HttpConnectionFactory;
-import org.eclipse.jetty.server.SecureRequestCustomizer;
-import org.eclipse.jetty.server.ServerConnector;
-import org.eclipse.jetty.server.SslConnectionFactory;
 import org.eclipse.jetty.server.handler.ContextHandler;
 import org.eclipse.jetty.server.handler.DefaultHandler;
 import org.eclipse.jetty.util.resource.ResourceFactory;
-import org.eclipse.jetty.util.ssl.SslContextFactory;
-
 
 public class DigestServer extends AbstractBusTestServerBase {
-    public static final String HTTP_PORT = allocatePort(DigestServer.class);
-    public static final String HTTPS_PORT = allocatePort(DigestServer.class, 1);
+    public static final String PORT = allocatePort(DigestServer.class);
 
     private org.eclipse.jetty.server.Server server;
 
@@ -56,40 +44,18 @@ public class DigestServer extends AbstractBusTestServerBase {
     }
 
     protected void run() {
-        server = new org.eclipse.jetty.server.Server(Integer.parseInt(HTTP_PORT));
+        server = new org.eclipse.jetty.server.Server(Integer.parseInt(PORT));
+
+        WebAppContext webappcontext = new WebAppContext();
+        webappcontext.setContextPath("/digestauth");
+        webappcontext.setBaseResourceAsString(this.getClass().getResource("/digestauth").toString());
+
+        Handler.Collection handlers = new Handler.Sequence();
+        handlers.setHandlers(new Handler[] {webappcontext, new DefaultHandler()});
+
+        server.setHandler(handlers);
 
         try {
-            final KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
-            keyStore.load(ClassLoaderUtils.getResourceAsStream("keys/Bethal.jks",
-                this.getClass()), "password".toCharArray());
-            final SslContextFactory.Server sslContextFactory = new SslContextFactory.Server();
-            sslContextFactory.setKeyStore(keyStore);
-            sslContextFactory.setKeyStorePassword("password");
-            sslContextFactory.setHostnameVerifier(NoopHostnameVerifier.INSTANCE);
-            sslContextFactory.setSniRequired(false);
-
-            final HttpConfiguration httpsConfig = new HttpConfiguration();
-            httpsConfig.setSecureScheme("https");
-            httpsConfig.setSecurePort(Integer.parseInt(HTTPS_PORT));
-            httpsConfig.addCustomizer(new SecureRequestCustomizer(false));
-
-            final ServerConnector sslConnector = new ServerConnector(
-                    server,
-                    new SslConnectionFactory(sslContextFactory, HttpVersion.HTTP_1_1.asString()),
-                    new HttpConnectionFactory(httpsConfig)
-                );
-            sslConnector.setPort(httpsConfig.getSecurePort());
-
-            WebAppContext webappcontext = new WebAppContext();
-            webappcontext.setContextPath("/digestauth");
-            webappcontext.setBaseResourceAsString(this.getClass().getResource("/digestauth").toString());
-    
-            Handler.Collection handlers = new Handler.Sequence();
-            handlers.setHandlers(new Handler[] {webappcontext, new DefaultHandler()});
-
-            server.addConnector(sslConnector);
-            server.setHandler(handlers);
-
             configureServer();
             server.start();
         } catch (Exception e) {

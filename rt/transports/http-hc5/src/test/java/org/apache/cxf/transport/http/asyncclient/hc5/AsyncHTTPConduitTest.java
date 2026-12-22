@@ -65,8 +65,8 @@ import org.junit.Test;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 public class AsyncHTTPConduitTest extends AbstractBusClientServerTestBase {
@@ -449,7 +449,7 @@ public class AsyncHTTPConduitTest extends AbstractBusClientServerTestBase {
         message.setExchange(exchange);
         conduit.prepare(message);
 
-        assertFalse("Proxy-Authorization must not be sent through a CONNECT tunnel",
-                    Headers.getSetProtocolHeaders(message).containsKey("Proxy-Authorization"));
+        assertTrue("Proxy-Authorization should be sent through a CONNECT tunnel",
+                Headers.getSetProtocolHeaders(message).containsKey("Proxy-Authorization"));
     }
 }

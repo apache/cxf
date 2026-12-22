@@ -30,7 +30,6 @@ import java.lang.ref.WeakReference;
 import java.net.HttpRetryException;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
-import java.net.Proxy;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -185,15 +184,7 @@ public abstract class HTTPConduit
     public static final String SERVICE_NOT_AVAILABLE_ON_HTTP_STATUS_CODES =
         "org.apache.cxf.transport.service_not_available_on_http_status_codes";
 
-    /**
-     * Contextual property (Boolean, default {@code false}) restoring the previous
-     * behavior of always sending the configured proxy credentials preemptively as a
-     * {@code Proxy-Authorization} request header, even when the request is not
-     * routed through the configured proxy or is tunneled through it via CONNECT.
-     * Enabling this exposes the proxy credentials to origin servers.
-     */
-    public static final String FORCE_PREEMPTIVE_PROXY_AUTHORIZATION =
-        "org.apache.cxf.transport.http.proxy.authorization.force.preemptive";
+
 
     /**
      * The Logger for this class.
@@ -879,41 +870,9 @@ public abstract class HTTPConduit
 
         String proxyAuthString = proxyAuthSupplier.getAuthorization(proxyAuthorizationPolicy,
                                                                currentURI, message, null);
-        if (proxyAuthString != null && shouldSendProxyAuthorizationHeader(message, currentURI)) {
+        if (proxyAuthString != null) {
             headers.setProxyAuthorization(proxyAuthString);
         }
-    }
-
-
-    /**
-     * Returns true if Proxy-Authorization is required for particular HTTP
-     * scheme and conduit implementation.
-     * 
-     * @param uri URI to check
-     * @return
-     */
-    protected boolean proxyAuthorizationHeaderRequired(final Proxy proxy, final URI uri) {
-        return proxy != null && proxy.type() == Proxy.Type.HTTP;
-    }
-
-    /**
-     * Proxy-Authorization carries the credentials of the configured proxy and is
-     * a hop-by-hop header: it may only be sent as a request header for a plain
-     * HTTP request that is actually routed through an HTTP proxy, the only case
-     * in which the proxy sees the request headers. For HTTPS the proxy only sees
-     * the CONNECT tunnel (a 407 challenge on the CONNECT is handled by the JDK
-     * Authenticator, see {@link CXFAuthenticator}), so the header would travel
-     * through the tunnel and leak the proxy credentials to the origin server.
-     * The same leak occurs on direct connections (no proxy configured, or the
-     * host matching nonProxyHosts).
-     */
-    private boolean shouldSendProxyAuthorizationHeader(Message message, URI currentURI) {
-        if (MessageUtils.getContextualBoolean(message, FORCE_PREEMPTIVE_PROXY_AUTHORIZATION, false)) {
-            return true;
-        }
-
-        final Proxy proxy = proxyFactory.createProxy(getClient(message), currentURI);
-        return proxyAuthorizationHeaderRequired(proxy, currentURI);
     }
 
     /**

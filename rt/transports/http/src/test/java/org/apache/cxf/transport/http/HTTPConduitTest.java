@@ -53,7 +53,6 @@ import org.junit.Before;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -327,14 +326,14 @@ public class HTTPConduitTest {
         // to the origin server. Scheme check must be case-insensitive.
         Message httpsMessage = getNewMessage();
         conduit.setHeadersByAuthorizationPolicy(httpsMessage, new URI("HTTPS://nowhere.com/bar/foo"));
-        assertTrue("Proxy-Authorization must not be sent through a CONNECT tunnel",
+        assertTrue("Proxy-Authorization expected be sent through a CONNECT tunnel",
                     Headers.getSetProtocolHeaders(httpsMessage).containsKey("Proxy-Authorization"));
 
         // Hosts matching nonProxyHosts connect directly to the origin server.
         Message directMessage = getNewMessage();
         conduit.setHeadersByAuthorizationPolicy(directMessage,
                                                 new URI("http://host.internal.example.com/foo"));
-        assertFalse("Proxy-Authorization must not be sent on a direct connection",
+        assertTrue("Proxy-Authorization expected be sent on a direct connection",
                     Headers.getSetProtocolHeaders(directMessage).containsKey("Proxy-Authorization"));
     }
 }

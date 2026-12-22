@@ -138,15 +138,6 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
     }
 
     @Override
-    protected boolean proxyAuthorizationHeaderRequired(final Proxy proxy, final URI uri) {
-        if (!"http".equalsIgnoreCase(uri.getScheme())) {
-            return false;
-        } else {
-            return super.proxyAuthorizationHeaderRequired(proxy, uri);
-        }
-    }
-
-    @Override
     protected void setupConnection(Message message, Address address, HTTPClientPolicy csPolicy) throws IOException {
         if (factory.isShutdown()) {
             message.put(USE_ASYNC, Boolean.FALSE);
@@ -340,11 +331,16 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
         protected void setProtocolHeaders() throws IOException {
             final Headers h = new Headers(outMessage);
             basicEntity.setContentType(h.determineContentType());
-            
+
+            final boolean sendProxyAuth = entity.getConfig().getProxy() != null
+                && "http".equalsIgnoreCase(entity.getUri().getScheme());
             final boolean addHeaders = MessageUtils.getContextualBoolean(outMessage, 
                  Headers.ADD_HEADERS_PROPERTY, false);
             for (Map.Entry<String, List<String>> header : h.headerMap().entrySet()) {
                 if (HttpHeaderHelper.CONTENT_TYPE.equalsIgnoreCase(header.getKey())) {
+                    continue;
+                }
+                if (HttpHeaderHelper.PROXY_AUTHORIZATION.equalsIgnoreCase(header.getKey()) && !sendProxyAuth) {
                     continue;
                 }
                 if (addHeaders || HttpHeaderHelper.COOKIE.equalsIgnoreCase(header.getKey())) {
@@ -564,15 +560,28 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
 
             };
 
+            boolean isHttps = "https".equals(url.getScheme());
             ctx.setCredentialsProvider(credsProvider);
             if (proxyAuthorizationPolicy != null && proxyAuthorizationPolicy.getUserName() != null) {
                 final BasicAuthCache cache = new BasicAuthCache();
-                cache.put(entity.getConfig().getProxy(), new BasicScheme());
+                final BasicScheme authScheme = new BasicScheme();
+                if (isHttps) {
+                    if (proxyAuthorizationPolicy.getPassword() != null) {
+                        authScheme.initPreemptive(new UsernamePasswordCredentials(
+                            proxyAuthorizationPolicy.getUserName(),
+                            proxyAuthorizationPolicy.getPassword().toCharArray()));
+                    } else {
+                        authScheme.initPreemptive(new UsernamePasswordCredentials(
+                            proxyAuthorizationPolicy.getUserName(),
+                            null));
+                    }
+                }
+                cache.put(entity.getConfig().getProxy(), authScheme);
                 ctx.setAuthCache(cache);
             }
 
             TlsStrategy tlsStrategy = null;
-            if ("https".equals(url.getScheme())) {
+            if (isHttps) {
                 try {
 
                     // check tlsClientParameters from message header
