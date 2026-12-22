@@ -57,6 +57,7 @@ import org.apache.cxf.systest.jaxrs.security.Book;
 import org.apache.cxf.testutil.common.AbstractBusClientServerTestBase;
 import org.apache.cxf.transport.http.HTTPConduit;
 import org.apache.wss4j.common.WSS4JConstants;
+import org.apache.wss4j.common.crypto.CryptoFactory;
 import org.apache.wss4j.common.saml.SAMLCallback;
 import org.apache.wss4j.common.saml.SAMLUtil;
 import org.apache.wss4j.common.saml.SamlAssertionWrapper;
@@ -141,6 +142,46 @@ public class JAXRSSamlTest extends AbstractBusClientServerTestBase {
             }
         }
 
+    }
+
+    @Test
+    public void testOneTimeUseSAMLTokenAsHeader() throws Exception {
+        // An assertion with no "OneTimeUse" Condition can be reused
+        String token = createSignedBearerToken(false);
+        assertEquals(200, getBookWithTokenHeader(token));
+        assertEquals(200, getBookWithTokenHeader(token));
+
+        // An assertion with a "OneTimeUse" Condition can not
+        token = createSignedBearerToken(true);
+        assertEquals(200, getBookWithTokenHeader(token));
+        assertEquals(401, getBookWithTokenHeader(token));
+
+        // Another assertion is still accepted
+        assertEquals(200, getBookWithTokenHeader(createSignedBearerToken(true)));
+    }
+
+    private String createSignedBearerToken(boolean oneTimeUse) throws Exception {
+        SamlCallbackHandler callbackHandler = new SamlCallbackHandler();
+        callbackHandler.setConfirmationMethod(SAML2Constants.CONF_BEARER);
+        callbackHandler.setOneTimeUse(oneTimeUse);
+        SAMLCallback samlCallback = new SAMLCallback();
+        SAMLUtil.doSAMLCallback(callbackHandler, samlCallback);
+        SamlAssertionWrapper assertion = new SamlAssertionWrapper(samlCallback);
+        assertion.signAssertion("alice", "password",
+            CryptoFactory.getInstance("org/apache/cxf/systest/jaxrs/security/alice.properties"), false);
+        return encodeToken(assertion.assertionToString());
+    }
+
+    private int getBookWithTokenHeader(String token) {
+        JAXRSClientFactoryBean bean = new JAXRSClientFactoryBean();
+        bean.setAddress("https://localhost:" + PORT + "/samlheader/bookstore/books/123");
+        bean.setBus(new SpringBusFactory().createBus(JAXRSSamlTest.class.getResource("client.xml").toString()));
+
+        WebClient wc = bean.createWebClient();
+        wc.header("Authorization", "SAML " + token);
+        try (Response r = wc.get()) {
+            return r.getStatus();
+        }
     }
 
     @Test

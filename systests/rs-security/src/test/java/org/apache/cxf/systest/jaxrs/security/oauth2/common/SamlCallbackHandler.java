@@ -54,6 +54,7 @@ import org.joda.time.DateTime;
  */
 public class SamlCallbackHandler implements CallbackHandler {
     private String confirmationMethod = SAML2Constants.CONF_BEARER;
+    private boolean oneTimeUse;
     private boolean signAssertion = true;
     private String issuer = "resourceOwner";
     private String audience;
@@ -97,6 +98,7 @@ public class SamlCallbackHandler implements CallbackHandler {
                 audienceRestriction.setAudienceURIs(Collections.singletonList(audience));
                 conditions.setAudienceRestrictions(Collections.singletonList(audienceRestriction));
 
+                conditions.setOneTimeUse(oneTimeUse);
                 callback.setConditions(conditions);
 
                 AuthDecisionStatementBean authDecBean = new AuthDecisionStatementBean();
@@ -226,6 +228,10 @@ public class SamlCallbackHandler implements CallbackHandler {
 
     public void setSubjectName(String subjectName) {
         this.subjectName = subjectName;
+    }
+
+    public void setOneTimeUse(boolean oneTimeUse) {
+        this.oneTimeUse = oneTimeUse;
     }
 
 }
