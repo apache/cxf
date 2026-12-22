@@ -22,6 +22,10 @@ package org.apache.cxf.transport.http.netty.client;
 import java.io.IOException;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingDeque;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import org.apache.cxf.common.logging.LogUtils;
 
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -30,8 +34,11 @@ import io.netty.handler.codec.http.HttpObject;
 import io.netty.handler.codec.http.HttpResponse;
 import io.netty.handler.codec.http.LastHttpContent;
 import io.netty.handler.timeout.ReadTimeoutException;
+import io.netty.util.ReferenceCountUtil;
 
 public class NettyHttpClientHandler extends ChannelDuplexHandler {
+    private static final Logger LOG = LogUtils.getL7dLogger(NettyHttpClientHandler.class);
+
     private final BlockingQueue<NettyHttpClientRequest> sendedQueue =
         new LinkedBlockingDeque<>();
 
@@ -42,6 +49,15 @@ public class NettyHttpClientHandler extends ChannelDuplexHandler {
                 // just make sure we can combine the request and response together
                 HttpResponse response = (HttpResponse)msg;
                 NettyHttpClientRequest request = sendedQueue.poll();
+                if (request == null) {
+                    // no request is waiting for this response (for instance, the server has sent
+                    // an error before the request): nobody will read it, so release it
+                    LOG.log(Level.WARNING, "Discarding an unexpected response, no request is waiting for it: {0}",
+                        response.status());
+                    ReferenceCountUtil.release(msg);
+                    ctx.close();
+                    return;
+                }
                 request.setResponse(response);
                 // calling the callback here
                 request.getCxfResponseCallback().responseReceived(response);
@@ -72,7 +88,12 @@ public class NettyHttpClientHandler extends ChannelDuplexHandler {
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
         if (cause instanceof ReadTimeoutException) {
             final NettyHttpClientRequest request = sendedQueue.poll();
-            request.getCxfResponseCallback().error(new IOException(cause));
+            if (request != null) {
+                request.getCxfResponseCallback().error(new IOException(cause));
+            } else {
+                // no request is waiting for a response
+                ctx.close();
+            }
         } else {
             cause.printStackTrace();
             ctx.close();
