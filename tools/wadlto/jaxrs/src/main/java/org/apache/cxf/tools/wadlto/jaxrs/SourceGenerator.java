@@ -42,6 +42,7 @@ import java.util.TreeSet;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import javax.lang.model.SourceVersion;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.DefaultValue;
@@ -64,6 +65,7 @@ import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.MultivaluedMap;
 import javax.ws.rs.core.PathSegment;
 import javax.ws.rs.core.Response;
+
 import javax.xml.namespace.QName;
 import javax.xml.transform.Source;
 import javax.xml.transform.dom.DOMSource;
@@ -131,6 +133,8 @@ public class SourceGenerator {
     private static final String BEAN_VALID_FULL_NAME = "javax.validation." + BEAN_VALID_SIMPLE_NAME;
     private static final Set<String> RESOURCE_LEVEL_PARAMS = new HashSet<>(Arrays.asList("template", "matrix"));
     private static final Map<String, String> AUTOBOXED_PRIMITIVES_MAP = new HashMap<>();
+    private static final Set<String> PRIMITIVE_TYPES =
+        Set.of("boolean", "byte", "char", "short", "int", "long", "float", "double");
     private static final Map<String, String> XSD_SPECIFIC_TYPE_MAP = new HashMap<>();
 
     static {
@@ -314,15 +318,20 @@ public class SourceGenerator {
             throw new IllegalStateException("WADL has no resource elements");
         }
 
+        // generated class name -> WADL name, shared by all resources to report clashes
+        Map<String, String> generatedClassNames = new HashMap<>();
+        Map<String, String> generatedImplClassNames = new HashMap<>();
         for (int i = 0; i < resourceEls.size(); i++) {
             Element resource = getResourceElement(app, resourceEls.get(i), gInfo, typeClassNames,
                                                   resourceEls.get(i).getAttribute("type"), src);
             writeResourceClass(resource,
-                               new ContextInfo(app, src, typeClassNames, gInfo, generateInterfaces),
+                               new ContextInfo(app, src, typeClassNames, gInfo, generateInterfaces,
+                                               generatedClassNames),
                                true);
             if (generateInterfaces && generateImpl) {
                 writeResourceClass(resource,
-                                   new ContextInfo(app, src, typeClassNames, gInfo, false),
+                                   new ContextInfo(app, src, typeClassNames, gInfo, false,
+                                                   generatedImplClassNames),
                                    true);
             }
             if (resourceName != null) {
@@ -465,13 +474,15 @@ public class SourceGenerator {
             return;
         }
 
-        final String className = getClassName(qname.getLocalPart(),
-                info.isInterfaceGenerated(), info.getTypeClassNames()).replaceFirst("^[- 0-9]*", "");
+        final String className = JavaSourceEscaper.toIdentifier(getClassName(qname.getLocalPart(),
+                info.isInterfaceGenerated(), info.getTypeClassNames()).replaceFirst("^[- 0-9]*", ""));
+        final String classPackage = JavaSourceEscaper.toQualifiedName(
+            getClassPackageName(namespaceURI.replaceFirst("^[- 0-9]*", "")));
+        checkClassNameClash(info, classPackage, className, "resource \"" + resourceId + '"');
         if (info.getResourceClassNames().contains(className)) {
             return;
         }
         info.getResourceClassNames().add(className);
-        final String classPackage = getClassPackageName(namespaceURI.replaceFirst("^[- 0-9]*", ""));
 
         StringBuilder sbCode = new StringBuilder();
         Set<String> imports = createImports();
@@ -488,7 +499,7 @@ public class SourceGenerator {
         }
 
         sbCode.append("public ").append(getClassType(info.interfaceIsGenerated)).append(' ').append(className);
-        writeImplementsInterface(sbCode, qname.getLocalPart(), info.isInterfaceGenerated());
+        writeImplementsInterface(sbCode, qname.getLocalPart(), info);
         sbCode.append(" {").append(lineSeparator).append(lineSeparator);
 
         Map<String, Integer> methodNameMap = new HashMap<>();
@@ -560,10 +571,11 @@ public class SourceGenerator {
         return !generateInterfaces && generateImpl;
     }
 
-    private void writeImplementsInterface(StringBuilder sb, String clsName,
-                                             boolean interfaceIsGenerated) {
-        if (generateInterfaces && !interfaceIsGenerated) {
-            sb.append(" implements ").append(StringUtils.capitalize(clsName));
+    private void writeImplementsInterface(StringBuilder sb, String clsName, ContextInfo info) {
+        if (generateInterfaces && !info.isInterfaceGenerated()) {
+            // the same name as the interface generated for this resource
+            sb.append(" implements ").append(JavaSourceEscaper.toIdentifier(
+                getClassName(clsName, true, info.getTypeClassNames()).replaceFirst("^[- 0-9]*", "")));
         }
     }
 
@@ -617,7 +629,7 @@ public class SourceGenerator {
             addImport(imports, cls.getName());
             sbCode.append('@').append(cls.getSimpleName());
             if (value != null) {
-                sbCode.append("(\"").append(value).append("\")");
+                sbCode.append("(\"").append(JavaSourceEscaper.escapeStringLiteral(value)).append("\")");
             }
         }
         return sbCode;
@@ -761,7 +773,7 @@ public class SourceGenerator {
                     }
                     genMethodName += StringUtils.capitalize(sb.toString());
                 }
-                genMethodName = genMethodName.replace("-", "");
+                genMethodName = JavaSourceEscaper.toIdentifier(genMethodName.replace("-", ""));
 
                 Integer value = methodNameMap.get(genMethodName);
                 if (value == null) {
@@ -879,17 +891,32 @@ public class SourceGenerator {
         return null;
     }
 
+    /**
+     * Warns when two different WADL names map to the same Java class, for example
+     * "a;b" and "a_b" which both become "A_b", as only one class can be generated.
+     */
+    private static void checkClassNameClash(ContextInfo info, String classPackage, String className,
+                                            String wadlName) {
+        String fullName = classPackage + '.' + className;
+        String previous = info.getGeneratedClassNames().putIfAbsent(fullName, wadlName);
+        if (previous != null && !previous.equals(wadlName)) {
+            LOG.warning("WADL " + previous + " and " + wadlName + " both map to the Java class "
+                + fullName + ", only one of them is generated");
+        }
+    }
+
     private void writeCustomHttpMethod(ContextInfo info,
                                        String classPackage,
                                        String methodName,
                                        StringBuilder mainCode,
                                        Set<String> mainImports) {
 
-        mainCode.append('@').append(methodName);
+        final String className = JavaSourceEscaper.toIdentifier(methodName);
+        mainCode.append('@').append(className);
         mainCode.append(lineSeparator);
         mainCode.append(TAB);
 
-        final String className = methodName;
+        checkClassNameClash(info, classPackage, className, "HTTP method \"" + methodName + '"');
         if (info.getResourceClassNames().contains(className)) {
             return;
         }
@@ -899,8 +926,9 @@ public class SourceGenerator {
             .append("@java.lang.annotation.Target({java.lang.annotation.ElementType.METHOD})").append(lineSeparator)
             .append("@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)")
             .append(lineSeparator)
-            .append("@javax.ws.rs.HttpMethod(\"").append(methodName).append("\")").append(lineSeparator)
-            .append("public @interface ").append(methodName)
+            .append("@javax.ws.rs.HttpMethod(\"").append(JavaSourceEscaper.escapeStringLiteral(methodName))
+            .append("\")").append(lineSeparator)
+            .append("public @interface ").append(className)
             .append(" {").append(lineSeparator).append(lineSeparator)
             .append('}');
         createJavaSourceFile(info.getSrcDir(), classPackage, className,
@@ -921,9 +949,10 @@ public class SourceGenerator {
                 qname.getLocalPart(), info.getTypeClassNames());
         int lastDotIndex = clsFullName == null ? -1 : clsFullName.lastIndexOf('.');
         String localName = clsFullName == null
-            ? getClassName(qname.getLocalPart(), true, info.getTypeClassNames())
+            ? JavaSourceEscaper.toIdentifier(getClassName(qname.getLocalPart(), true, info.getTypeClassNames()))
             : clsFullName.substring(lastDotIndex + 1);
-        String subResponseNs = clsFullName == null ? getClassPackageName(packageName)
+        String subResponseNs = clsFullName == null
+            ? JavaSourceEscaper.toQualifiedName(getClassPackageName(packageName))
             : clsFullName.substring(0, lastDotIndex);
         Object parentNode = resourceEl.getParentNode();
         String parentId = parentNode instanceof Element
@@ -932,7 +961,7 @@ public class SourceGenerator {
         writeSubResponseType(id.equals(parentId), subResponseNs, localName,
                 sbCode, imports);
 
-        sbCode.append("get").append(localName).append(suffixName);
+        sbCode.append(JavaSourceEscaper.toIdentifier("get" + localName + suffixName));
     }
 
     private static boolean isMethodMatched(Set<String> methodNames, String methodNameLowerCase, String id) {
@@ -1232,7 +1261,8 @@ public class SourceGenerator {
                 String required = paramEl.getAttribute("required");
                 if (Multipart.class.equals(paramAnn) && "false".equals(required)) {
                     writeAnnotation(sbCode, imports, paramAnn, null)
-                        .append("(value = \"").append(name).append("\", required = false").append(')');
+                        .append("(value = \"").append(JavaSourceEscaper.escapeStringLiteral(name))
+                        .append("\", required = false").append(')');
                 } else {
                     writeAnnotation(sbCode, imports, paramAnn, name);
                 }
@@ -1258,7 +1288,7 @@ public class SourceGenerator {
             } else {
                 paramName = name.replaceAll("[:\\.\\-]", "_");
             }
-            String javaParamName = StringUtils.uncapitalize(paramName);
+            String javaParamName = JavaSourceEscaper.toIdentifier(StringUtils.uncapitalize(paramName));
             sbCode.append(type).append(' ').append(javaParamName);
             if (i + 1 < inParamEls.size()) {
                 sbCode.append(", ");
@@ -1290,7 +1320,7 @@ public class SourceGenerator {
                     Element param = DOMUtils.getFirstChildWithName(repElement, getWadlNamespace(), "param");
                     if (param != null) {
                         elementParamType = getPrimitiveType(param, info, imports);
-                        elementParamName = param.getAttribute("name");
+                        elementParamName = JavaSourceEscaper.toIdentifier(param.getAttribute("name"));
                     }
                 }
             } else {
@@ -1365,8 +1395,8 @@ public class SourceGenerator {
 
         for (int i = 0; i < options.size(); i++) {
             String value = options.get(i).getAttribute("value");
-            sbCode.append(TAB).append(value.toUpperCase().replaceAll("[\\,\\-]", "_"))
-                .append("(\"").append(value).append("\")");
+            sbCode.append(TAB).append(JavaSourceEscaper.toIdentifier(value.toUpperCase().replaceAll("[\\,\\-]", "_")))
+                .append("(\"").append(JavaSourceEscaper.escapeStringLiteral(value)).append("\")");
             if (i + 1 < options.size()) {
                 sbCode.append(',');
             } else {
@@ -1426,10 +1456,10 @@ public class SourceGenerator {
     private static String getTypicalClassName(String name) {
         String theName = name.toUpperCase();
         if (theName.length() == 1) {
-            return theName;
+            return JavaSourceEscaper.toIdentifier(theName);
         }
         theName = theName.substring(0, 1) + theName.substring(1).toLowerCase();
-        return theName.replaceAll("[\\.\\-]", "");
+        return JavaSourceEscaper.toIdentifier(theName.replaceAll("[\\.\\-]", ""));
     }
 
     private List<Element> getWadlElements(Element parent, String name) {
@@ -1470,8 +1500,36 @@ public class SourceGenerator {
             String value = pair[1].replaceAll("[\\-\\_]", "");
             return convertRefToClassName(pair[0], value, defaultValue, info, imports);
         }
+        // anything else names a Java type directly (optionally as Class..TypeArgument,TypeArgument)
+        if (!isJavaTypeName(type)) {
+            throw new ValidationException("Parameter type \"" + type + "\" is not a valid Java type name");
+        }
         return addImportsAndGetSimpleName(imports, type);
 
+    }
+
+    private static boolean isJavaTypeName(String type) {
+        int typeIndex = type.lastIndexOf("..");
+        if (typeIndex == -1) {
+            return isJavaClassOrArrayName(type);
+        }
+        if (!SourceVersion.isName(type.substring(0, typeIndex))) {
+            return false;
+        }
+        for (String typeArg : type.substring(typeIndex + 2).split(",", -1)) {
+            if (!isJavaClassOrArrayName(typeArg.trim())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isJavaClassOrArrayName(String name) {
+        String componentName = name;
+        while (componentName.endsWith("[]")) {
+            componentName = componentName.substring(0, componentName.length() - 2);
+        }
+        return PRIMITIVE_TYPES.contains(componentName) || SourceVersion.isName(componentName);
     }
 
     private String convertRefToClassName(String prefix,
@@ -1651,7 +1709,7 @@ public class SourceGenerator {
                     mediaTypes.append(", ");
                 }
                 first = false;
-                mediaTypes.append('"').append(mediaType).append('"');
+                mediaTypes.append('"').append(JavaSourceEscaper.escapeStringLiteral(mediaType)).append('"');
             }
         }
         sbCode.append(mediaTypes.toString());
@@ -1694,9 +1752,18 @@ public class SourceGenerator {
             generatedServiceClasses.add(classPackage + '.' + className);
         }
 
-        java.nio.file.Path currentDir = src.toPath().resolve(classPackage.replace('.', File.separatorChar));
+        if (!classPackage.isEmpty() && !classPackage.equals(JavaSourceEscaper.toQualifiedName(classPackage))
+            || className.isEmpty() || !className.equals(JavaSourceEscaper.toIdentifier(className))) {
+            throw new ValidationException("Invalid Java class name: " + classPackage + '.' + className);
+        }
+        java.nio.file.Path srcDir = src.toPath().toAbsolutePath().normalize();
+        java.nio.file.Path currentDir = srcDir.resolve(classPackage.replace('.', File.separatorChar)).normalize();
+        java.nio.file.Path javaFile = currentDir.resolve(className + ".java").normalize();
+        if (!javaFile.startsWith(srcDir)) {
+            throw new ValidationException("Generated file " + javaFile + " is outside of " + srcDir);
+        }
         try (Writer writer = Files.newBufferedWriter(
-            Files.createDirectories(currentDir).resolve(className + ".java"),
+            Files.createDirectories(currentDir).resolve(javaFile.getFileName()),
             encoding == null ? StandardCharsets.UTF_8 : Charset.forName(encoding))) {
 
             writer.write(getClassComment());
@@ -2120,6 +2187,7 @@ public class SourceGenerator {
         private Set<String> typeClassNames;
         private GrammarInfo gInfo;
         private Set<String> resourceClassNames = new HashSet<>();
+        private final Map<String, String> generatedClassNames;
         private Application rootApp;
         private File srcDir;
         private List<Element> inheritedParams = new ArrayList<>();
@@ -2128,8 +2196,10 @@ public class SourceGenerator {
                     File srcDir,
                     Set<String> typeClassNames,
                     GrammarInfo gInfo,
-                    boolean interfaceIsGenerated) {
+                    boolean interfaceIsGenerated,
+                    Map<String, String> generatedClassNames) {
             this.interfaceIsGenerated = interfaceIsGenerated;
+            this.generatedClassNames = generatedClassNames;
             this.typeClassNames = typeClassNames;
             this.gInfo = gInfo;
             this.rootApp = rootApp;
@@ -2152,6 +2222,9 @@ public class SourceGenerator {
         }
         public GrammarInfo getGrammarInfo() {
             return gInfo;
+        }
+        public Map<String, String> getGeneratedClassNames() {
+            return generatedClassNames;
         }
         public Set<String> getResourceClassNames() {
             return resourceClassNames;

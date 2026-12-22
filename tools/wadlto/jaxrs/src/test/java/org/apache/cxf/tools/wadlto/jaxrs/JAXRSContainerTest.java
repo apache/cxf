@@ -27,12 +27,19 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import javax.validation.Valid;
 import javax.ws.rs.Consumes;
+import javax.ws.rs.DefaultValue;
+import javax.ws.rs.HttpMethod;
 import javax.ws.rs.GET;
 import javax.ws.rs.PUT;
 import javax.ws.rs.Path;
@@ -54,6 +61,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public class JAXRSContainerTest extends ProcessorTestBase {
@@ -895,6 +903,142 @@ public class JAXRSContainerTest extends ProcessorTestBase {
         assertNotNull(output.list());
 
         verifyTypes("superbooks", "java", true);
+    }
+
+    @Test
+    public void testContractValuesCannotInjectCode() throws Exception {
+        JAXRSContainer container = new JAXRSContainer(null);
+
+        ToolContext context = new ToolContext();
+        // a "../../" escape from the output directory would end up directly in "output"
+        File outputDir = new File(output, "a/b");
+        context.put(WadlToolConstants.CFG_OUTPUTDIR, outputDir.getCanonicalPath());
+        context.put(WadlToolConstants.CFG_WADLURL, getLocation("/wadl/codeInjection.xml"));
+        context.put(WadlToolConstants.CFG_GENERATE_ENUMS, "true");
+        context.put(WadlToolConstants.CFG_COMPILE, "true");
+
+        container.setContext(context);
+        container.execute();
+
+        // nothing is written outside of the output directory
+        for (File f : FileUtils.getFilesRecurseUsingSuffix(output, ".java")) {
+            assertTrue(f.getCanonicalPath().startsWith(outputDir.getCanonicalPath() + File.separator));
+        }
+
+        // the sources compiled, and the contract values were kept as they were
+        ClassCollector cc = context.get(ClassCollector.class);
+        assertEquals(3, cc.getServiceClassNames().size());
+        try (URLClassLoader loader = new URLClassLoader(new URL[]{outputDir.toURI().toURL()})) {
+            Class<?> resource = loader.loadClass("application.Book_Store_class_X__");
+            assertEquals("/books\") int pwned1(); @Deprecated(\"\\u0022",
+                         resource.getAnnotation(Path.class).value());
+            assertEquals(3, resource.getDeclaredMethods().length);
+
+            Method m = resource.getMethod("get____static__void_a", String.class,
+                loader.loadClass("application.Sort___string_pwned3___jakartawsrsqueryparam__y"));
+            assertArrayEquals(new String[]{"text/plain\") int pwned6(); @jakarta.ws.rs.Produces(\"x"},
+                              m.getAnnotation(Produces.class).value());
+            Annotation[][] paramAnns = m.getParameterAnnotations();
+            assertEquals("id\") String pwned2, @jakarta.ws.rs.PathParam(\"x",
+                         ((PathParam)paramAnns[0][0]).value());
+            assertEquals("sort\") String pwned3, @jakarta.ws.rs.QueryParam(\"y",
+                         ((QueryParam)paramAnns[1][0]).value());
+            assertEquals("a\") String pwned4, @jakarta.ws.rs.QueryParam(\"z",
+                         ((DefaultValue)paramAnns[1][1]).value());
+
+            Class<?> httpMethod = loader.loadClass("application.EVIL__PWN");
+            assertEquals("EVIL\")PWN", httpMethod.getAnnotation(HttpMethod.class).value());
+            assertEquals("../../TRAVERSED",
+                loader.loadClass("application.______TRAVERSED").getAnnotation(HttpMethod.class).value());
+
+            Object[] values = loader.loadClass("application.Sort___string_pwned3___jakartawsrsqueryparam__y")
+                .getEnumConstants();
+            assertEquals(2, values.length);
+            assertEquals("A____PWNED5__", values[0].toString());
+            assertEquals("B_1__STATIC__C", values[1].toString());
+        }
+    }
+
+    @Test
+    public void testJavaParamTypes() throws Exception {
+        JAXRSContainer container = new JAXRSContainer(null);
+
+        ToolContext context = new ToolContext();
+        context.put(WadlToolConstants.CFG_OUTPUTDIR, output.getCanonicalPath());
+        context.put(WadlToolConstants.CFG_WADLURL, getLocation("/wadl/javaParamTypes.xml"));
+        context.put(WadlToolConstants.CFG_COMPILE, "true");
+
+        container.setContext(context);
+        container.execute();
+
+        try (URLClassLoader loader = new URLClassLoader(new URL[]{output.toURI().toURL()})) {
+            Class<?> resource = loader.loadClass("application.BookStore");
+            Method m = resource.getMethod("getBooks", Integer.class, String[].class, long[].class,
+                                          Map.class, List.class);
+            assertEquals("java.util.Map<java.lang.String, java.lang.Integer>",
+                         m.getGenericParameterTypes()[3].getTypeName());
+            assertEquals("java.util.List<java.lang.String[]>", m.getGenericParameterTypes()[4].getTypeName());
+        }
+    }
+
+    @Test
+    public void testClassNameCollisionIsLogged() throws Exception {
+        List<String> warnings = generateAndCollectWarnings("/wadl/classNameCollision.xml");
+
+        List<File> javaFiles = FileUtils.getFilesRecurseUsingSuffix(output, ".java");
+        assertEquals(1, javaFiles.size());
+        assertTrue(checkContains(javaFiles, "application.A_b.java"));
+        assertEquals(1, warnings.size());
+        assertEquals("WADL resource \"a;b\" and resource \"a_b\" both map to the Java class application.A_b,"
+                     + " only one of them is generated", warnings.get(0));
+    }
+
+    private List<String> generateAndCollectWarnings(String wadl) throws Exception {
+        List<String> warnings = new ArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord rec) {
+                if (rec.getLevel() == Level.WARNING) {
+                    warnings.add(rec.getMessage());
+                }
+            }
+            @Override
+            public void flush() {
+            }
+            @Override
+            public void close() {
+            }
+        };
+        Logger logger = Logger.getLogger(SourceGenerator.class.getName());
+        logger.addHandler(handler);
+        try {
+            JAXRSContainer container = new JAXRSContainer(null);
+
+            ToolContext context = new ToolContext();
+            context.put(WadlToolConstants.CFG_OUTPUTDIR, output.getCanonicalPath());
+            context.put(WadlToolConstants.CFG_WADLURL, getLocation(wadl));
+            context.put(WadlToolConstants.CFG_COMPILE, "true");
+
+            container.setContext(context);
+            container.execute();
+        } finally {
+            logger.removeHandler(handler);
+        }
+        return warnings;
+    }
+
+    @Test
+    public void testInvalidParamTypeIsRejected() throws Exception {
+        JAXRSContainer container = new JAXRSContainer(null);
+
+        ToolContext context = new ToolContext();
+        context.put(WadlToolConstants.CFG_OUTPUTDIR, output.getCanonicalPath());
+        context.put(WadlToolConstants.CFG_WADLURL, getLocation("/wadl/codeInjectionType.xml"));
+
+        container.setContext(context);
+        ValidationException ex = assertThrows(ValidationException.class, container::execute);
+        assertTrue(ex.getMessage().contains("not a valid Java type name"));
+        assertTrue(FileUtils.getFilesRecurseUsingSuffix(output, ".java").isEmpty());
     }
 
     private void verifyFiles(String ext, boolean subresourceExpected, boolean interfacesAndImpl,

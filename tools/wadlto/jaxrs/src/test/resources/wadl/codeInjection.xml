@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+  Licensed to the Apache Software Foundation (ASF) under one
+  or more contributor license agreements. See the NOTICE file
+  distributed with this work for additional information
+  regarding copyright ownership. The ASF licenses this file
+  to you under the Apache License, Version 2.0 (the
+  "License"); you may not use this file except in compliance
+  with the License. You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied. See the License for the
+  specific language governing permissions and limitations
+  under the License.
+-->
+<!-- Contract values which must not be able to inject code into the generated sources -->
+<application xmlns="http://wadl.dev.java.net/2009/02" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <resources base="http://localhost:8080/">
+    <resource path="/books&quot;) int pwned1(); @Deprecated(&quot;\u0022" id="Book Store;class X{}">
+      <resource path="{id}">
+        <param name="id&quot;) String pwned2, @jakarta.ws.rs.PathParam(&quot;x" style="template" type="xs:string"/>
+        <method name="GET" id="get(){}static{}void a">
+          <request>
+            <param name="sort&quot;) String pwned3, @jakarta.ws.rs.QueryParam(&quot;y" style="query"
+                   type="xs:string" default="a&quot;) String pwned4, @jakarta.ws.rs.QueryParam(&quot;z">
+              <option value="A&quot;), PWNED5(&quot;"/>
+              <option value="B(1);static{}C"/>
+            </param>
+          </request>
+          <response>
+            <representation mediaType="text/plain&quot;) int pwned6(); @jakarta.ws.rs.Produces(&quot;x"/>
+          </response>
+        </method>
+        <method name="EVIL&quot;)PWN" id="evil"/>
+        <method name="../../TRAVERSED" id="traversed"/>
+      </resource>
+    </resource>
+  </resources>
+</application>
