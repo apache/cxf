@@ -730,7 +730,7 @@ public final class CryptoUtils {
             if (alias == null) {
                 if (keyStore.size() == 1) {
                     alias = keyStore.aliases().nextElement();
-                    LOG.log(Level.FINE, "No keystore alias specified; use single available {}", alias);
+                    LOG.log(Level.FINE, "No keystore alias specified; use single available {0}", alias);
                 } else {
                     throw new SecurityException("No keystore alias was defined");
                 }

@@ -19,14 +19,57 @@
 package org.apache.cxf.systest.crypto;
 
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 import org.apache.cxf.common.classloader.ClassLoaderUtils;
+import org.apache.cxf.common.logging.LogUtils;
 import org.apache.cxf.rt.security.crypto.CryptoUtils;
 
+import org.junit.After;
 import org.junit.Assert;
+import org.junit.Before;
 import org.junit.Test;
 
 public class CryptoUtilsTest {
+
+    private static final String ALIAS = "somealias";
+    private static final Logger LOG = LogUtils.getL7dLogger(CryptoUtils.class);
+
+    private final List<LogRecord> records = new ArrayList<>();
+    private final Handler handler = new Handler() {
+        @Override
+        public void publish(LogRecord record) {
+            records.add(record);
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
+    };
+    private Level originalLevel;
+
+    @Before
+    public void startLogCapture() {
+        originalLevel = LOG.getLevel();
+        LOG.setLevel(Level.FINE);
+        LOG.addHandler(handler);
+    }
+
+    @After
+    public void stopLogCapture() {
+        LOG.removeHandler(handler);
+        LOG.setLevel(originalLevel);
+    }
 
     @Test
     public void testLoadCertificateNoAlias() throws Exception {
@@ -53,6 +96,15 @@ public class CryptoUtilsTest {
         try (InputStream is = this.getClass().getResourceAsStream("somealias.p12")) {
             Assert.assertNotNull(CryptoUtils.loadCertificate(is, "changeit".toCharArray(), null, null));
         }
+        assertSingleAliasLogged();
+    }
+
+    private void assertSingleAliasLogged() {
+        Assert.assertEquals(1, records.size());
+        Assert.assertEquals(Level.FINE, records.get(0).getLevel());
+        Assert.assertArrayEquals(new Object[] {ALIAS}, records.get(0).getParameters());
+        String message = new SimpleFormatter().formatMessage(records.get(0));
+        Assert.assertTrue(message, message.contains(ALIAS));
     }
 
 }
