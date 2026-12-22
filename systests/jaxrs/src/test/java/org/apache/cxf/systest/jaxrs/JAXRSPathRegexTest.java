@@ -31,8 +31,10 @@ import org.apache.cxf.testutil.common.AbstractBusClientServerTestBase;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import static org.hamcrest.CoreMatchers.equalTo;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -145,5 +147,28 @@ public class JAXRSPathRegexTest extends AbstractBusClientServerTestBase {
         assertNotNull(client.target(endpointAddress).path("/" + 8667)
                       .request("application/xml")
                       .post(Entity.entity(book, "application/xml"), Book.class));
+    }
+
+    @Test
+    public void testWebClientPathRegularExpressionSuffix() throws Exception {
+        String endpointAddress = "http://localhost:" + PORT + "/regex/book/";
+        final WebClient client = WebClient.create(endpointAddress);
+        final Book book = client.path("/path/with/a/b/c/d")
+            .accept("application/xml")
+            .get()
+            .readEntity(Book.class);
+        assertThat(book.getName(), equalTo("/a/b/c/d"));
+    }
+
+    @Test
+    public void testWebClientPathRegularExpressionSuffixWithMatrixParameters() throws Exception {
+        String endpointAddress = "http://localhost:" + PORT + "/regex/book/";
+        final WebClient client = WebClient.create(endpointAddress);
+        final Book book = client.path("/path/with/a;x=1/b;y=2/c")
+            .accept("application/xml")
+            .get()
+            .readEntity(Book.class);
+        assertThat(client.getCurrentURI().getRawPath(), equalTo("/regex/book/path/with/a;x=1/b;y=2/c"));
+        assertThat(book.getName(), equalTo("/a/b/c"));
     }
 }

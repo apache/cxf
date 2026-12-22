@@ -40,6 +40,9 @@ import javax.servlet.ServletConfig;
 import javax.servlet.ServletContext;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.ws.rs.Encoded;
+import javax.ws.rs.GET;
+import javax.ws.rs.PathParam;
 import javax.ws.rs.WebApplicationException;
 import javax.ws.rs.container.ResourceInfo;
 import javax.ws.rs.core.Application;
@@ -1558,6 +1561,59 @@ public class JAXRSUtilsTest {
     }
 
     @Test
+    public void testRegexPathParamWithLeadingSlash() throws Exception {
+        URITemplate template = new URITemplate("/.well-known/oauth-protected-resource{suffix:(/.*)?}");
+        OperationResourceInfo ori = leadingSlashOperation();
+
+        for (String suffix : new String[] {"/mcp", "/a/b", "/"}) {
+            MultivaluedMap<String, String> values = new MetadataMap<>();
+            assertTrue(template.match("/.well-known/oauth-protected-resource" + suffix, values));
+            assertEquals(suffix, values.getFirst("suffix"));
+
+            Message message = createMessage();
+            message.put(URITemplate.TEMPLATE_PARAMETERS, values);
+            List<Object> params = JAXRSUtils.processParameters(ori, values, message);
+            assertEquals("String @PathParam", suffix, params.get(0));
+            assertEquals("List<String> @PathParam", List.of(suffix), params.get(1));
+            assertEquals("UriInfo", suffix, new UriInfoImpl(message).getPathParameters().getFirst("suffix"));
+        }
+    }
+
+    @Test
+    public void testRegexPathParamWithEmptySuffix() throws Exception {
+        URITemplate template = new URITemplate("/.well-known/oauth-protected-resource{suffix:(/.*)?}");
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        assertTrue(template.match("/.well-known/oauth-protected-resource", values));
+
+        List<Object> params = JAXRSUtils.processParameters(leadingSlashOperation(), values, createMessage());
+        assertNull(params.get(0));
+    }
+
+    @Test
+    public void testRegexPathParamWithMatrixParameters() throws Exception {
+        OperationResourceInfo ori = leadingSlashOperation();
+        MultivaluedMap<String, String> values = new MetadataMap<>();
+        String suffix = "/a%3Bb;x=1/c%2Fd;y=2";
+        values.add("suffix", suffix);
+
+        List<Object> params = JAXRSUtils.processParameters(ori, values, createMessage());
+        assertEquals("/a;b/c/d", params.get(0));
+        assertEquals(List.of("/a;b/c/d"), params.get(1));
+        assertEquals("/a%3Bb/c%2Fd", params.get(2));
+
+        Message message = createMessage();
+        message.put("ignore.matrix.parameters", true);
+        params = JAXRSUtils.processParameters(ori, values, message);
+        assertEquals("/a;b;x=1/c/d;y=2", params.get(0));
+        assertEquals(suffix, params.get(2));
+    }
+
+    private static OperationResourceInfo leadingSlashOperation() throws NoSuchMethodException {
+        Method m = LeadingSlashResource.class.getMethod("get", String.class, List.class, String.class);
+        return new OperationResourceInfo(m, new ClassResourceInfo(LeadingSlashResource.class));
+    }
+
+    @Test
     public void testFormParameters() throws Exception {
         doTestFormParameters(true);
     }
@@ -2152,6 +2208,15 @@ public class JAXRSUtilsTest {
         when(endpoint.get(ServerProviderFactory.class.getName()))
                 .thenReturn(ServerProviderFactory.getInstance());
         return endpoint;
+    }
+
+    public static class LeadingSlashResource {
+        @GET
+        public String get(@PathParam("suffix") String suffix,
+                          @PathParam("suffix") List<String> suffixes,
+                          @Encoded @PathParam("suffix") String encodedSuffix) {
+            return suffix;
+        }
     }
 
     @SuppressWarnings("unchecked")
