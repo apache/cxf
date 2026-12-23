@@ -470,19 +470,18 @@ public class XmlSecInInterceptor extends AbstractPhaseInterceptor<Message> imple
         }
     }
 
-    private Collection<Pattern> getSubjectContraints(Message msg) throws PatternSyntaxException {
+    Collection<Pattern> getSubjectContraints(Message msg) throws PatternSyntaxException {
         String certConstraints =
             (String)SecurityUtils.getSecurityPropertyValue(SecurityConstants.SUBJECT_CERT_CONSTRAINTS, msg);
         // Check the message property first. If this is not null then use it. Otherwise pick up
         // the constraints set as a property
         if (certConstraints != null) {
-            String[] certConstraintsList = certConstraints.split(",");
-            if (certConstraintsList != null) {
-                subjectDNPatterns.clear();
-                for (String certConstraint : certConstraintsList) {
-                    subjectDNPatterns.add(Pattern.compile(certConstraint.trim()));
-                }
+            // Do not store these in subjectDNPatterns, as it is shared by concurrent requests
+            Collection<Pattern> messagePatterns = new ArrayList<>();
+            for (String certConstraint : certConstraints.split(",")) {
+                messagePatterns.add(Pattern.compile(certConstraint.trim()));
             }
+            return messagePatterns;
         }
         return subjectDNPatterns;
     }
