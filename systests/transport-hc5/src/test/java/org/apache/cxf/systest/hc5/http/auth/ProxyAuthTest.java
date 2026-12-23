@@ -99,8 +99,22 @@ public class ProxyAuthTest extends AbstractBusClientServerTestBase {
     }
 
     @Test
+    public void testWithNoProxy() throws Exception {
+        final Greeter mortimer = setupClient(false, false, true);
+        final String answer = mortimer.sayHi();
+        assertEquals("Unexpected answer: " + answer, "Hi", answer);
+    }
+
+    @Test
     public void testAsyncProxyAuth() throws Exception {
         final Greeter mortimer = setupClient(true, false);
+        final String answer = mortimer.sayHi();
+        assertEquals("Unexpected answer: " + answer, "Hi", answer);
+    }
+
+    @Test
+    public void testAsyncNoProxy() throws Exception {
+        final Greeter mortimer = setupClient(true, false, true);
         final String answer = mortimer.sayHi();
         assertEquals("Unexpected answer: " + answer, "Hi", answer);
     }
@@ -113,13 +127,31 @@ public class ProxyAuthTest extends AbstractBusClientServerTestBase {
     }
 
     @Test
+    public void testAsyncHttpsWithNoProxy() throws Exception {
+        final Greeter mortimer = setupClient(true, true, true);
+        final String answer = mortimer.sayHi();
+        assertEquals("Unexpected answer: " + answer, "Hi", answer);
+    }
+
+    @Test
     public void testHttpsWithProxyAuth() throws Exception {
         final Greeter mortimer = setupClient(false, true);
         final String answer = mortimer.sayHi();
         assertEquals("Unexpected answer: " + answer, "Hi", answer);
     }
 
+    @Test
+    public void testHttpsWithNoProxy() throws Exception {
+        final Greeter mortimer = setupClient(false, true, true);
+        final String answer = mortimer.sayHi();
+        assertEquals("Unexpected answer: " + answer, "Hi", answer);
+    }
+
     private Greeter setupClient(boolean async, boolean https) throws Exception {
+        return setupClient(async, https, false);
+    }
+
+    private Greeter setupClient(boolean async, boolean https, boolean noproxy) throws Exception {
         URL wsdl = getClass().getResource("../greeting.wsdl");
         assertNotNull("WSDL is null", wsdl);
 
@@ -149,8 +181,10 @@ public class ProxyAuthTest extends AbstractBusClientServerTestBase {
         proxyAuthorizationPolicy.setUserName("CXF");
         proxyAuthorizationPolicy.setPassword("password");
         cond.setProxyAuthorization(proxyAuthorizationPolicy);
-        client.setProxyServer("localhost");
-        client.setProxyServerPort(Integer.parseInt(PROXY_PORT));
+        if (!noproxy) {
+            client.setProxyServer("localhost");
+            client.setProxyServerPort(Integer.parseInt(PROXY_PORT));
+        }
 
         if (https) {
             TLSClientParameters params = cond.getTlsClientParameters();

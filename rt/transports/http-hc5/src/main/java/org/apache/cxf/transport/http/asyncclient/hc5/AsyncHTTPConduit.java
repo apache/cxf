@@ -82,6 +82,7 @@ import org.apache.hc.client5.http.impl.async.CloseableHttpAsyncClient;
 import org.apache.hc.client5.http.impl.auth.BasicAuthCache;
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
 import org.apache.hc.client5.http.impl.auth.BasicScheme;
+import org.apache.hc.client5.http.impl.auth.DigestScheme;
 import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.client5.http.ssl.DefaultClientTlsStrategy;
 import org.apache.hc.client5.http.ssl.HostnameVerificationPolicy;
@@ -563,12 +564,12 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
 
             final boolean isHttps = "https".equals(url.getScheme());
             ctx.setCredentialsProvider(credsProvider);
-            if (proxyAuthorizationPolicy != null && proxyAuthorizationPolicy.getUserName() != null) {
+            if (usingProxy() && proxyAuthorizationPolicy != null && proxyAuthorizationPolicy.getUserName() != null) {
                 final BasicAuthCache cache = new BasicAuthCache();
                 final String authType = proxyAuthorizationPolicy.getAuthorizationType();
                 if (authType == null || HttpAuthHeader.AUTH_TYPE_BASIC.equalsIgnoreCase(authType)) {
                     final BasicScheme authScheme = new BasicScheme();
-                    if (isHttps && usingProxy()) {
+                    if (isHttps) {
                         if (proxyAuthorizationPolicy.getPassword() != null) {
                             authScheme.initPreemptive(new UsernamePasswordCredentials(
                                 proxyAuthorizationPolicy.getUserName(),
@@ -580,6 +581,8 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
                         }
                     }
                     cache.put(entity.getConfig().getProxy(), authScheme);
+                } else if (HttpAuthHeader.AUTH_TYPE_DIGEST.equalsIgnoreCase(authType)) {
+                    cache.put(entity.getConfig().getProxy(), new DigestScheme());
                 }
                 ctx.setAuthCache(cache);
             }
