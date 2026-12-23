@@ -690,9 +690,12 @@ public class HttpClientHTTPConduit extends URLConnectionHTTPConduit {
             super.close();
             csPolicy = null;
             stream = null;
-            if (publisher != null) {
-                publisher.close();
-                publisher = null;
+            // close() may be called concurrently (by the caller and by the HttpClient on failure),
+            // so read the field only once (CXF-9296)
+            final CloseableBodyPublisher p = publisher;
+            publisher = null;
+            if (p != null) {
+                p.close();
             }
         }
         synchronized boolean canWrite(HttpClientWrappedOutputStream s, HTTPClientPolicy cp)
