@@ -30,10 +30,10 @@ import org.apache.cxf.common.logging.LogUtils;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPromise;
+import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.http.HttpObject;
 import io.netty.handler.codec.http.HttpResponse;
 import io.netty.handler.codec.http.LastHttpContent;
-import io.netty.handler.timeout.ReadTimeoutException;
 import io.netty.util.ReferenceCountUtil;
 
 public class NettyHttpClientHandler extends ChannelDuplexHandler {
@@ -86,18 +86,38 @@ public class NettyHttpClientHandler extends ChannelDuplexHandler {
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
-        if (cause instanceof ReadTimeoutException) {
-            final NettyHttpClientRequest request = sendedQueue.poll();
-            if (request != null) {
-                request.getCxfResponseCallback().error(new IOException(cause));
-            } else {
-                // no request is waiting for a response
-                ctx.close();
-            }
-        } else {
-            cause.printStackTrace();
-            ctx.close();
+        if (!failPendingRequest(toIOException(cause))) {
+            // no request is waiting for a response
+            LOG.log(Level.FINE, "Closing the connection", cause);
         }
+        ctx.close();
+    }
+
+    @Override
+    public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+        failPendingRequest(new IOException("The connection was closed before the response was received"));
+        super.channelInactive(ctx);
+    }
+
+    /**
+     * Reports the failure to the request waiting for a response, if there is one: no response will
+     * be received any more, it must not wait for the receive timeout.
+     */
+    private boolean failPendingRequest(IOException ex) {
+        final NettyHttpClientRequest request = sendedQueue.poll();
+        if (request == null) {
+            return false;
+        }
+        request.getCxfResponseCallback().error(ex);
+        return true;
+    }
+
+    private static IOException toIOException(Throwable cause) {
+        if (cause instanceof DecoderException && cause.getCause() instanceof IOException) {
+            // for instance, a TLS failure
+            return (IOException)cause.getCause();
+        }
+        return cause instanceof IOException ? (IOException)cause : new IOException(cause);
     }
 
     @Override
