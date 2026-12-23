@@ -30,6 +30,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.cxf.transport.http.HttpClientHTTPConduit.HttpClientBodyPublisher;
 import org.apache.cxf.transport.http.HttpClientHTTPConduit.HttpClientPipedOutputStream;
@@ -42,6 +43,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -157,6 +159,29 @@ public class HttpClientBodyPublisherTest {
         assertArrayEquals(new byte[0],  received2.get(AWAIT_TEST_TIMEOUT, TimeUnit.SECONDS));
         // ... and the connection marked completed
         assertTrue(pubStream.wrappedOutputStream.connectionComplete);
+    }
+
+    /**
+     * The stream may be closed by the caller and by the HttpClient at the same time: a close that
+     * arrives while the publisher is being closed must not use the publisher again.
+     * See https://issues.apache.org/jira/browse/CXF-9296
+     */
+    @Test
+    public void testCloseWhilePublisherIsBeingClosed() throws Exception {
+        HttpClientBodyPublisher publisher = mock(HttpClientBodyPublisher.class);
+        HttpClientPipedOutputStream pout =
+            new HttpClientPipedOutputStream(null, new PipedInputStream(), null, publisher);
+        AtomicInteger closes = new AtomicInteger();
+        doAnswer(invocation -> {
+            if (closes.incrementAndGet() == 1) {
+                pout.close();
+            }
+            return null;
+        }).when(publisher).close();
+
+        pout.close();
+
+        assertEquals(1, closes.get());
     }
 
     /**
