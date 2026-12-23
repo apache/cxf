@@ -473,6 +473,76 @@ public class SecureAnnotationsInterceptorTest {
         assertDenied(in, target, "user");
     }
 
+    @Test
+    public void testAnonymousUser() throws Exception {
+        Method open = FirstService.class.getMethod("open");
+        SecureAnnotationsInterceptor in = createInterceptor(new FirstService(), RolesAllowed.class);
+        assertDenied(in, FirstService.class.getMethod("first"));
+        assertAllowed(in, open);
+
+        in.setAllowAnonymousUsers(false);
+        assertDenied(in, open);
+        assertAllowed(in, open, "user");
+    }
+
+    @Test
+    public void testMissingMethodIsDenied() {
+        assertDenied(createInterceptor(new FirstService(), RolesAllowed.class), null, "admin");
+    }
+
+    @Test
+    public void testSeveralSecuredObjects() throws Exception {
+        SecureAnnotationsInterceptor in = createInterceptor(new FirstService(), RolesAllowed.class);
+        in.setSecuredObject(new SecondService());
+
+        Method first = FirstService.class.getMethod("first");
+        assertAllowed(in, first, "admin");
+        assertDenied(in, first, "manager");
+        Method second = SecondService.class.getMethod("second");
+        assertAllowed(in, second, "manager");
+        assertDenied(in, second, "admin");
+    }
+
+    @Test
+    public void testAnnotationClassNameChangeAppliesToSeveralSecuredObjects() throws Exception {
+        SecureAnnotationsInterceptor in = createInterceptor(new MixedService(), RolesAllowed.class);
+        in.setSecuredObject(new FirstService());
+        in.setAnnotationClassName(SecureRolesAllowed.class.getName());
+
+        assertDenied(in, MixedService.class.getMethod("echo"), "defaultRole");
+        assertAllowed(in, FirstService.class.getMethod("first"), "user");
+    }
+
+    @Test
+    public void testRolesApplyByNameToMethodOfOtherClass() throws Exception {
+        // e.g. the method of a proxy which does not have the same parameters
+        SecureAnnotationsInterceptor in = createInterceptor(new FirstService(), RolesAllowed.class);
+        Method first = OtherService.class.getMethod("first", String.class);
+        assertAllowed(in, first, "admin");
+        assertDenied(in, first, "user");
+        assertDenied(in, first);
+    }
+
+    public static class FirstService {
+        @RolesAllowed("admin")
+        public void first() {
+        }
+
+        public void open() {
+        }
+    }
+
+    public static class SecondService {
+        @RolesAllowed("manager")
+        public void second() {
+        }
+    }
+
+    public static class OtherService {
+        public void first(String value) {
+        }
+    }
+
     private static SecureAnnotationsInterceptor createInterceptor(Object service,
                                                                   Class<?> annotationClass) {
         SecureAnnotationsInterceptor in = new SecureAnnotationsInterceptor();

@@ -317,6 +317,39 @@ public class OAuthScopesFilterTest {
         assertThrows(ForbiddenException.class, () -> filter(filter, transfer, "read"));
     }
 
+    @Test
+    public void testMissingMethodIsForbidden() {
+        assertThrows(ForbiddenException.class,
+                     () -> filter(createFilter(new BaseService()), null, "read"));
+    }
+
+    @Test
+    public void testSeveralSecuredObjects() throws Exception {
+        OAuthScopesFilter filter = createFilter(new BaseService());
+        filter.setSecuredObject(new ManagerService());
+
+        Method operation = BaseService.class.getMethod("operation");
+        filter(filter, operation, "read");
+        assertThrows(ForbiddenException.class, () -> filter(filter, operation, "manage"));
+        Method manage = ManagerService.class.getMethod("manage");
+        filter(filter, manage, "manage");
+        assertThrows(ForbiddenException.class, () -> filter(filter, manage, "read"));
+    }
+
+    @Test
+    public void testScopesApplyByNameToMethodOfOtherClass() throws Exception {
+        OAuthScopesFilter filter = createFilter(new BaseService());
+        Method method = UnsecuredService.class.getMethod("operation", String.class);
+        filter(filter, method, "read");
+        assertThrows(ForbiddenException.class, () -> filter(filter, method, "write"));
+    }
+
+    public static class ManagerService {
+        @Scopes("manage")
+        public void manage() {
+        }
+    }
+
     private static void assertAllowed(Object service, Method method, String... scopes) throws Exception {
         filter(createFilter(service), method, scopes);
     }
