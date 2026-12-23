@@ -32,6 +32,7 @@ import java.util.concurrent.RejectedExecutionException;
 import org.apache.cxf.Bus;
 import org.apache.cxf.bus.extension.ExtensionManagerBus;
 import org.apache.cxf.configuration.security.AuthorizationPolicy;
+import org.apache.cxf.configuration.security.ProxyAuthorizationPolicy;
 import org.apache.cxf.endpoint.Endpoint;
 import org.apache.cxf.endpoint.EndpointImpl;
 import org.apache.cxf.helpers.CastUtils;
@@ -283,5 +284,48 @@ public class HTTPConduitTest {
         } catch (Exception ex) {
             throw ex;
         }
+    }
+
+    @Test
+    public void testProxyAuthorizationHeader() throws Exception {
+        Bus bus = new ExtensionManagerBus();
+        EndpointInfo ei = new EndpointInfo();
+        ei.setAddress("http://nowhere.com/bar/foo");
+        HTTPConduit conduit = new URLConnectionHTTPConduit(bus, ei, null);
+        conduit.finalizeConfig();
+
+        ProxyAuthorizationPolicy proxyAuthPolicy = new ProxyAuthorizationPolicy();
+        proxyAuthPolicy.setUserName("proxyUser");
+        proxyAuthPolicy.setPassword("proxyPass");
+        conduit.setProxyAuthorization(proxyAuthPolicy);
+        conduit.setAuthSupplier(new DefaultBasicAuthSupplier());
+        conduit.setProxyAuthSupplier(new DefaultBasicAuthSupplier());
+
+        HTTPClientPolicy clientPolicy = new HTTPClientPolicy();
+        clientPolicy.setProxyServer("proxy.example.com");
+        clientPolicy.setProxyServerPort(3128);
+        clientPolicy.setNonProxyHosts("localhost|*.internal.example.com");
+        conduit.setClient(clientPolicy);
+
+        // Plain http routed through the configured proxy: the proxy sees
+        // the request headers and consumes Proxy-Authorization.
+        Message viaProxy = getNewMessage();
+        conduit.setHeadersByAuthorizationPolicy(viaProxy, new URI("http://nowhere.com/bar/foo"));
+        assertTrue("Proxy-Authorization expected for plain http via the proxy",
+                   Headers.getSetProtocolHeaders(viaProxy).containsKey("Proxy-Authorization"));
+
+        // https may be tunneled through CONNECT: the header would go end-to-end
+        // to the origin server. Scheme check must be case-insensitive.
+        Message httpsMessage = getNewMessage();
+        conduit.setHeadersByAuthorizationPolicy(httpsMessage, new URI("HTTPS://nowhere.com/bar/foo"));
+        assertTrue("Proxy-Authorization expected be sent through a CONNECT tunnel",
+                    Headers.getSetProtocolHeaders(httpsMessage).containsKey("Proxy-Authorization"));
+
+        // Hosts matching nonProxyHosts connect directly to the origin server.
+        Message directMessage = getNewMessage();
+        conduit.setHeadersByAuthorizationPolicy(directMessage,
+                                                new URI("http://host.internal.example.com/foo"));
+        assertTrue("Proxy-Authorization expected be sent on a direct connection",
+                    Headers.getSetProtocolHeaders(directMessage).containsKey("Proxy-Authorization"));
     }
 }

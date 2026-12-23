@@ -47,7 +47,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
-class DigestAuthSupplierJettyTest extends AbstractClientServerTestBase {
+public class DigestAuthSupplierJettyTest extends AbstractClientServerTestBase {
 
     private static final String USER = "alice";
     private static final String PWD = "ecila";
