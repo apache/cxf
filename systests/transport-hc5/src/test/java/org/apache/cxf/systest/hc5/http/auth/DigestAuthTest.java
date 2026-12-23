@@ -57,8 +57,6 @@ import static org.junit.Assert.fail;
 
 
 public class DigestAuthTest extends AbstractBusClientServerTestBase {
-    public static final String PORT = allocatePort(DigestServer.class);
-
     private final QName serviceName =
         new QName("http://apache.org/hello_world", "SOAPService");
     private final QName mortimerQ =
@@ -95,7 +93,7 @@ public class DigestAuthTest extends AbstractBusClientServerTestBase {
         Greeter mortimer = service.getPort(mortimerQ, Greeter.class);
         assertNotNull("Port is null", mortimer);
 
-        TestUtil.setAddress(mortimer, "http://localhost:" + PORT + "/digestauth/greeter");
+        TestUtil.setAddress(mortimer, "http://localhost:" + DigestServer.PORT + "/digestauth/greeter");
 
         try {
             String answer = mortimer.sayHi();
@@ -122,7 +120,7 @@ public class DigestAuthTest extends AbstractBusClientServerTestBase {
         ClientProxy.getClient(mortimer).getInInterceptors().add(new LoggingInInterceptor());
         ClientProxy.getClient(mortimer).getOutInterceptors().add(new LoggingOutInterceptor());
         bp.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
-                "http://localhost:" + PORT + "/digestauth/greeter");
+                "http://localhost:" + DigestServer.PORT + "/digestauth/greeter");
         HTTPConduit cond = (HTTPConduit)ClientProxy.getClient(mortimer).getConduit();
         HTTPClientPolicy client = new HTTPClientPolicy();
         client.setConnectionTimeout(600000);
@@ -139,7 +137,6 @@ public class DigestAuthTest extends AbstractBusClientServerTestBase {
             bp.getRequestContext().put(BindingProvider.PASSWORD_PROPERTY, "bar");
             cond.setAuthSupplier(new DigestAuthSupplier());
         }
-
         ClientProxy.getClient(mortimer).getOutInterceptors()
             .add(new AbstractPhaseInterceptor<Message>(Phase.PRE_STREAM_ENDING) {
 

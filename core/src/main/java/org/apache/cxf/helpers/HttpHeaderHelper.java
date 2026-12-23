@@ -41,6 +41,7 @@ public final class HttpHeaderHelper {
     public static final String CONNECTION = "Connection";
     public static final String CLOSE = "close";
     public static final String AUTHORIZATION = "Authorization";
+    public static final String PROXY_AUTHORIZATION = "Proxy-Authorization";
     static final String ISO88591 = StandardCharsets.ISO_8859_1.name();
 
     private static Map<String, String> internalHeaders = new HashMap<>();
