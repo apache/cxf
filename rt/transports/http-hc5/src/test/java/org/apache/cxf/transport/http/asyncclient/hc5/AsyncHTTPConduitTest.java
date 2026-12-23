@@ -412,16 +412,8 @@ public class AsyncHTTPConduitTest extends AbstractBusClientServerTestBase {
         assertEquals("http://localhost:" + PORT + "/?param1=value1&param2=value2", e.getUri().toString());
     }
 
-    /**
-     * Proxy-Authorization carries the proxy credentials and is hop-by-hop:
-     * it may only be placed in the request headers for a plain HTTP request
-     * that is actually routed through the configured proxy. For https the
-     * proxy only sees the CONNECT tunnel, and hosts matching nonProxyHosts
-     * connect directly, so in both cases the header would leak the proxy
-     * credentials to the origin server.
-     */
     @Test
-    public void testProxyAuthorizationHeaderOnlySentViaProxy() throws Exception {
+    public void testProxyAuthorizationHeader() throws Exception {
         final String address = "https://localhost:" + PORT + "?param1=value1&param2=value2";
         final Greeter greeter = new SOAPService().getSoapPort();
         setAddress(greeter, address);

@@ -286,16 +286,8 @@ public class HTTPConduitTest {
         }
     }
 
-    /**
-     * Proxy-Authorization carries the proxy credentials and is hop-by-hop:
-     * it may only be placed in the request headers for a plain HTTP request
-     * that is actually routed through the configured proxy. For https the
-     * proxy only sees the CONNECT tunnel, and hosts matching nonProxyHosts
-     * connect directly, so in both cases the header would leak the proxy
-     * credentials to the origin server.
-     */
     @Test
-    public void testProxyAuthorizationHeaderOnlySentViaProxy() throws Exception {
+    public void testProxyAuthorizationHeader() throws Exception {
         Bus bus = new ExtensionManagerBus();
         EndpointInfo ei = new EndpointInfo();
         ei.setAddress("http://nowhere.com/bar/foo");

@@ -67,6 +67,7 @@ import org.apache.cxf.transport.http.Headers;
 import org.apache.cxf.transport.http.HttpClientHTTPConduit;
 import org.apache.cxf.transport.http.asyncclient.hc5.AsyncHTTPConduitFactory.UseAsyncPolicy;
 import org.apache.cxf.transport.http.asyncclient.hc5.AsyncHttpResponseWrapperFactory.AsyncHttpResponseWrapper;
+import org.apache.cxf.transport.http.auth.HttpAuthHeader;
 import org.apache.cxf.transport.https.HttpsURLConnectionInfo;
 import org.apache.cxf.transports.http.configuration.HTTPClientPolicy;
 import org.apache.cxf.version.Version;
@@ -560,23 +561,26 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
 
             };
 
-            boolean isHttps = "https".equals(url.getScheme());
+            final boolean isHttps = "https".equals(url.getScheme());
             ctx.setCredentialsProvider(credsProvider);
             if (proxyAuthorizationPolicy != null && proxyAuthorizationPolicy.getUserName() != null) {
                 final BasicAuthCache cache = new BasicAuthCache();
-                final BasicScheme authScheme = new BasicScheme();
-                if (isHttps) {
-                    if (proxyAuthorizationPolicy.getPassword() != null) {
-                        authScheme.initPreemptive(new UsernamePasswordCredentials(
-                            proxyAuthorizationPolicy.getUserName(),
-                            proxyAuthorizationPolicy.getPassword().toCharArray()));
-                    } else {
-                        authScheme.initPreemptive(new UsernamePasswordCredentials(
-                            proxyAuthorizationPolicy.getUserName(),
-                            null));
+                final String authType = proxyAuthorizationPolicy.getAuthorizationType();
+                if (authType == null || HttpAuthHeader.AUTH_TYPE_BASIC.equalsIgnoreCase(authType)) {
+                    final BasicScheme authScheme = new BasicScheme();
+                    if (isHttps && usingProxy()) {
+                        if (proxyAuthorizationPolicy.getPassword() != null) {
+                            authScheme.initPreemptive(new UsernamePasswordCredentials(
+                                proxyAuthorizationPolicy.getUserName(),
+                                proxyAuthorizationPolicy.getPassword().toCharArray()));
+                        } else {
+                            authScheme.initPreemptive(new UsernamePasswordCredentials(
+                                proxyAuthorizationPolicy.getUserName(),
+                                null));
+                        }
                     }
+                    cache.put(entity.getConfig().getProxy(), authScheme);
                 }
-                cache.put(entity.getConfig().getProxy(), authScheme);
                 ctx.setAuthCache(cache);
             }
 

@@ -40,8 +40,6 @@ import org.apache.cxf.transport.http.asyncclient.hc5.AsyncHTTPConduit;
 import org.apache.cxf.transport.http.asyncclient.hc5.CXFHttpRequest;
 import org.apache.cxf.transport.https.InsecureTrustManager;
 import org.apache.cxf.transports.http.configuration.HTTPClientPolicy;
-import org.apache.hc.client5.http.auth.Credentials;
-import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
 import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
 import org.apache.hello_world.Greeter;
 import org.apache.hello_world.services.SOAPService;
@@ -170,9 +168,6 @@ public class ProxyAuthTest extends AbstractBusClientServerTestBase {
 
         if (async) {
             assertThat("Not an async conduit", cond, isInstanceOfAsyncHttpConduit());
-            bp.getRequestContext().put(AsyncHTTPConduit.USE_ASYNC, Boolean.TRUE);
-            UsernamePasswordCredentials creds = new UsernamePasswordCredentials("CXF", "password".toCharArray());
-            bp.getRequestContext().put(Credentials.class.getName(), creds);
             bp.getRequestContext().put(AsyncHTTPConduit.USE_ASYNC, Boolean.TRUE);
             client.setAutoRedirect(true);
         } 
