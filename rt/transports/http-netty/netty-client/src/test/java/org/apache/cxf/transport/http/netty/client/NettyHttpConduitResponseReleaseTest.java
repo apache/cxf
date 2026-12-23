@@ -23,6 +23,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 
 import org.apache.cxf.Bus;
 import org.apache.cxf.BusFactory;
@@ -57,6 +59,7 @@ public class NettyHttpConduitResponseReleaseTest {
 
     private static Bus bus;
     private NettyWrappedOutputStream out;
+    private Exchange exchange;
 
     @BeforeClass
     public static void createBus() {
@@ -77,7 +80,7 @@ public class NettyHttpConduitResponseReleaseTest {
         conduit.finalizeConfig();
 
         final Message message = new MessageImpl();
-        final Exchange exchange = new ExchangeImpl();
+        exchange = new ExchangeImpl();
         exchange.setOutMessage(message);
         message.setExchange(exchange);
         message.put(NettyHttpConduit.USE_ASYNC, Boolean.TRUE);
@@ -140,6 +143,35 @@ public class NettyHttpConduitResponseReleaseTest {
 
         out.getInputStream().close();
         assertEquals(0, second.refCnt());
+    }
+
+    @Test(timeout = 10000)
+    public void testEarlyResponseIsProcessedAsynchronously() throws Exception {
+        final CountDownLatch processed = captureProcessing();
+        final FullHttpResponse response = newResponse();
+        // received before the conduit has started to wait for it
+        out.setHttpResponse(response);
+        out.handleResponseAsync();
+        processed.await();
+        out.closeInputStream();
+    }
+
+    @Test(timeout = 10000)
+    public void testEarlyFailureIsProcessedAsynchronously() throws Exception {
+        final CountDownLatch processed = captureProcessing();
+        out.setException(new IOException("test"));
+        out.handleResponseAsync();
+        processed.await();
+    }
+
+    /**
+     * Captures the processing of the response, without running it.
+     */
+    private CountDownLatch captureProcessing() {
+        final CountDownLatch processed = new CountDownLatch(1);
+        exchange.put(Executor.class, task -> processed.countDown());
+        exchange.put(Bus.class, bus);
+        return processed;
     }
 
     private static FullHttpResponse newResponse() {

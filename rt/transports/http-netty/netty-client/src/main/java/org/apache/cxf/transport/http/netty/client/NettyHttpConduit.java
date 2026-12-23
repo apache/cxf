@@ -597,10 +597,19 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
 
         @Override
         protected void handleResponseAsync() throws IOException {
-            // The response hasn't been handled yet, should be handled asynchronously
-            if (httpResponse == null) {
-                isAsync = true;
+            syncLock.lock();
+            try {
+                if (httpResponse == null && exception == null) {
+                    // The response hasn't been received yet, should be handled asynchronously
+                    isAsync = true;
+                    return;
+                }
+            } finally {
+                syncLock.unlock();
             }
+            // The response (or a failure) has already been received: nothing else will trigger
+            // its processing
+            handleResponseOnWorkqueue(false, true);
         }
 
         @Override

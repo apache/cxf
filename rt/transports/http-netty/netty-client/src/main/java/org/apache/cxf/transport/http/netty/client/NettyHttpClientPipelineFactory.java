@@ -19,6 +19,7 @@
 
 package org.apache.cxf.transport.http.netty.client;
 
+import java.io.IOException;
 import java.security.KeyStore;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
@@ -132,6 +133,9 @@ public class NettyHttpClientPipelineFactory extends ChannelInitializer<Channel> 
         final NettyHttpClientHandler responseHandler = new NettyHttpClientHandler();
         final ChannelPromise readyFuture = ch.newPromise();
         ch.attr(WHEN_READY).set(readyFuture);
+        // do not wait for a connection that has been closed before it was ready
+        ch.closeFuture().addListener(future -> readyFuture.tryFailure(
+            new IOException("The connection was closed before it was ready")));
 
         if (enableHttp2) {
             final Http2Connection connection = new DefaultHttp2Connection(false);
@@ -163,11 +167,17 @@ public class NettyHttpClientPipelineFactory extends ChannelInitializer<Channel> 
                             configureHttp11(p, responseHandler, false);
                             readyFuture.setSuccess(null);
                         } else {
-                            ctx.close();
                             final IllegalStateException ex = new IllegalStateException("Unknown protocol: " + protocol);
                             readyFuture.setFailure(ex);
+                            ctx.close();
                             throw ex;
                         }
+                    }
+
+                    @Override
+                    protected void handshakeFailure(ChannelHandlerContext ctx, Throwable cause) throws Exception {
+                        readyFuture.tryFailure(cause);
+                        super.handshakeFailure(ctx, cause);
                     }
                 });
                 

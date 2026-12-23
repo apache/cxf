@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.http.DefaultFullHttpResponse;
 import io.netty.handler.codec.http.FullHttpResponse;
 import io.netty.handler.codec.http.HttpResponse;
@@ -38,12 +39,13 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Checks that the handler copes with a response, or a read timeout, that no request is waiting for
- * (CXF-9126).
+ * Checks that the handler reports failures to the waiting request, and copes with a response, or a
+ * read timeout, that no request is waiting for (CXF-9126).
  */
 public class NettyHttpClientHandlerTest {
     private final EmbeddedChannel channel = new EmbeddedChannel(new NettyHttpClientHandler());
@@ -92,6 +94,49 @@ public class NettyHttpClientHandlerTest {
         channel.pipeline().fireExceptionCaught(ReadTimeoutException.INSTANCE);
 
         assertFalse(channel.isOpen());
+    }
+
+    @Test
+    public void testExceptionIsReported() throws Exception {
+        sendRequest();
+
+        final IllegalStateException ex = new IllegalStateException("test");
+        channel.pipeline().fireExceptionCaught(ex);
+
+        assertTrue(failure.get() instanceof IOException);
+        assertSame(ex, failure.get().getCause());
+        assertFalse(channel.isOpen());
+    }
+
+    @Test
+    public void testDecoderExceptionIsUnwrapped() throws Exception {
+        sendRequest();
+
+        final IOException ex = new IOException("test");
+        channel.pipeline().fireExceptionCaught(new DecoderException(ex));
+
+        assertSame(ex, failure.get());
+    }
+
+    @Test
+    public void testClosedConnectionIsReported() throws Exception {
+        sendRequest();
+
+        channel.close();
+
+        assertTrue(failure.get() instanceof IOException);
+    }
+
+    @Test
+    public void testClosedConnectionAfterResponseIsNotReported() throws Exception {
+        sendRequest();
+
+        final FullHttpResponse response = newResponse(HttpResponseStatus.OK);
+        channel.writeInbound(response);
+
+        assertFalse(channel.isOpen());
+        assertNull(failure.get());
+        response.release();
     }
 
     private void sendRequest() throws Exception {
