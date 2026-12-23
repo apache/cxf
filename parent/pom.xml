@@ -90,7 +90,7 @@
         <cxf.osgi.jakarta.transaction.version>[2,3)</cxf.osgi.jakarta.transaction.version>
 
         <!-- please maintain alphabetical order here -->
-        <cxf.activemq.artemis.version>2.57.0</cxf.activemq.artemis.version>
+        <cxf.activemq.artemis.version>2.58.0</cxf.activemq.artemis.version>
         <cxf.ahc.version>3.0.15</cxf.ahc.version>
         <cxf.arquillian.version>1.10.2.Final</cxf.arquillian.version>
         <cxf.arquillian.weld.container.version>4.0.1.Final</cxf.arquillian.weld.container.version>
@@ -156,9 +156,9 @@
         <cxf.javassist.version>3.29.2-GA</cxf.javassist.version>
         <cxf.jakarta.annotation-api.version>3.0.0</cxf.jakarta.annotation-api.version>
         <cxf.jakarta.ws.rs.version>4.0.0</cxf.jakarta.ws.rs.version>
-        <cxf.jaxb.runtime.version>4.0.9</cxf.jaxb.runtime.version>
+        <cxf.jaxb.runtime.version>4.0.10</cxf.jaxb.runtime.version>
         <cxf.jaxb.version>4.0.6</cxf.jaxb.version>
-        <cxf.jaxb.xjc.version>${cxf.jaxb.runtime.version}</cxf.jaxb.xjc.version>
+        <cxf.jaxb.xjc.version>4.0.10</cxf.jaxb.xjc.version>
         <cxf.jaxen.version>2.1.0</cxf.jaxen.version>
         <cxf.jboss.logging.version>3.6.3.Final</cxf.jboss.logging.version>
         <cxf.jboss.weld.version>6.0.4.Final</cxf.jboss.weld.version>
@@ -180,7 +180,7 @@
         <cxf.kerby.version>2.1.2</cxf.kerby.version>
         <cxf.ldapsdk.version>7.0.7</cxf.ldapsdk.version>
         <cxf.littleproxy.version>2.12.0</cxf.littleproxy.version>
-        <cxf.logback.classic.version>1.6.8</cxf.logback.classic.version>
+        <cxf.logback.classic.version>1.6.10</cxf.logback.classic.version>
         <cxf.lucene.version>10.6.1</cxf.lucene.version>
         <cxf.maven.core.version>3.10.3</cxf.maven.core.version>
         <cxf.micrometer.version>1.18.1</cxf.micrometer.version>
@@ -197,7 +197,7 @@
         <cxf.netty.tcnative.version>2.0.69.Final</cxf.netty.tcnative.version>
         <cxf.olingo.version>2.0.13</cxf.olingo.version>
         <cxf.openjpa.version>4.2.0</cxf.openjpa.version>
-        <cxf.opentelemetry.version>1.69.0</cxf.opentelemetry.version>
+        <cxf.opentelemetry.version>1.69.1</cxf.opentelemetry.version>
         <cxf.opentelemetry.semconv.version>1.45.0</cxf.opentelemetry.semconv.version>
         <cxf.opentracing.version>0.33.0</cxf.opentracing.version>
         <cxf.openwebbeans.version>4.1.1</cxf.openwebbeans.version>
@@ -219,7 +219,7 @@
         <cxf.snakeyaml.version>2.7</cxf.snakeyaml.version>
         <cxf.specs.jaxws.api.version>2.3_2</cxf.specs.jaxws.api.version>
         <cxf.spring.boot.version>4.2.1</cxf.spring.boot.version>
-        <cxf.spring.ldap.version>4.2.0</cxf.spring.ldap.version>
+        <cxf.spring.ldap.version>4.2.1</cxf.spring.ldap.version>
         <cxf.spring.mock>spring-test</cxf.spring.mock>
         <cxf.spring.security.version>7.2.1</cxf.spring.security.version>
         <cxf.spring.version>7.1.1</cxf.spring.version>
