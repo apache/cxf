@@ -68,6 +68,7 @@ import org.apache.cxf.transport.http.Headers;
 import org.apache.cxf.transport.http.HttpClientHTTPConduit;
 import org.apache.cxf.transport.http.asyncclient.hc5.AsyncHTTPConduitFactory.UseAsyncPolicy;
 import org.apache.cxf.transport.http.asyncclient.hc5.AsyncHttpResponseWrapperFactory.AsyncHttpResponseWrapper;
+import org.apache.cxf.transport.http.auth.HttpAuthHeader;
 import org.apache.cxf.transport.https.HttpsURLConnectionInfo;
 import org.apache.cxf.transports.http.configuration.HTTPClientPolicy;
 import org.apache.cxf.version.Version;
@@ -79,7 +80,10 @@ import org.apache.hc.client5.http.auth.Credentials;
 import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.async.CloseableHttpAsyncClient;
+import org.apache.hc.client5.http.impl.auth.BasicAuthCache;
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
+import org.apache.hc.client5.http.impl.auth.BasicScheme;
+import org.apache.hc.client5.http.impl.auth.DigestScheme;
 import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.core5.concurrent.BasicFuture;
 import org.apache.hc.core5.concurrent.FutureCallback;
@@ -332,11 +336,16 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
         protected void setProtocolHeaders() throws IOException {
             final Headers h = new Headers(outMessage);
             basicEntity.setContentType(h.determineContentType());
-            
+
+            final boolean sendProxyAuth = entity.getConfig().getProxy() != null
+                && "http".equalsIgnoreCase(entity.getUri().getScheme());
             final boolean addHeaders = MessageUtils.getContextualBoolean(outMessage, 
                  Headers.ADD_HEADERS_PROPERTY, false);
             for (Map.Entry<String, List<String>> header : h.headerMap().entrySet()) {
                 if (HttpHeaderHelper.CONTENT_TYPE.equalsIgnoreCase(header.getKey())) {
+                    continue;
+                }
+                if (HttpHeaderHelper.PROXY_AUTHORIZATION.equalsIgnoreCase(header.getKey()) && !sendProxyAuth) {
                     continue;
                 }
                 if (addHeaders || HttpHeaderHelper.COOKIE.equalsIgnoreCase(header.getKey())) {
@@ -556,10 +565,33 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
 
             };
 
+            final boolean isHttps = "https".equals(url.getScheme());
             ctx.setCredentialsProvider(credsProvider);
+            if (usingProxy() && proxyAuthorizationPolicy != null && proxyAuthorizationPolicy.getUserName() != null) {
+                final BasicAuthCache cache = new BasicAuthCache();
+                final String authType = proxyAuthorizationPolicy.getAuthorizationType();
+                if (authType == null || HttpAuthHeader.AUTH_TYPE_BASIC.equalsIgnoreCase(authType)) {
+                    final BasicScheme authScheme = new BasicScheme();
+                    if (isHttps) {
+                        if (proxyAuthorizationPolicy.getPassword() != null) {
+                            authScheme.initPreemptive(new UsernamePasswordCredentials(
+                                proxyAuthorizationPolicy.getUserName(),
+                                proxyAuthorizationPolicy.getPassword().toCharArray()));
+                        } else {
+                            authScheme.initPreemptive(new UsernamePasswordCredentials(
+                                proxyAuthorizationPolicy.getUserName(),
+                                null));
+                        }
+                    }
+                    cache.put(entity.getConfig().getProxy(), authScheme);
+                } else if (HttpAuthHeader.AUTH_TYPE_DIGEST.equalsIgnoreCase(authType)) {
+                    cache.put(entity.getConfig().getProxy(), new DigestScheme());
+                }
+                ctx.setAuthCache(cache);
+            }
 
             TlsStrategy tlsStrategy = null;
-            if ("https".equals(url.getScheme())) {
+            if (isHttps) {
                 try {
 
                     // check tlsClientParameters from message header

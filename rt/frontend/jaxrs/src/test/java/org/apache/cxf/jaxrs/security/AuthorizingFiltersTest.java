@@ -20,6 +20,7 @@ package org.apache.cxf.jaxrs.security;
 
 import javax.ws.rs.container.ContainerRequestContext;
 import javax.ws.rs.container.ContainerRequestFilter;
+
 import org.apache.cxf.interceptor.security.AbstractAuthorizingInInterceptor;
 import org.apache.cxf.interceptor.security.AccessDeniedException;
 import org.apache.cxf.rt.security.claims.interceptor.ClaimsAuthorizingInterceptor;

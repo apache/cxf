@@ -84,6 +84,7 @@
                                 <org.apache.cxf.transport.http.forceURLConnection>true</org.apache.cxf.transport.http.forceURLConnection>
                                 <!-- See please https://issues.apache.org/jira/browse/HTTPCORE-775 -->
                                 <jsse.SSLEngine.acceptLargeFragments>true</jsse.SSLEngine.acceptLargeFragments>
+                                <jdk.http.auth.tunneling.disabledSchemes />
                             </systemPropertyVariables>
                         </configuration>
                     </execution>
@@ -94,6 +95,7 @@
                                 <org.apache.cxf.transport.http.forceURLConnection>false</org.apache.cxf.transport.http.forceURLConnection>
                                 <!-- See please https://issues.apache.org/jira/browse/HTTPCORE-775 -->
                                 <jsse.SSLEngine.acceptLargeFragments>true</jsse.SSLEngine.acceptLargeFragments>
+                                <jdk.http.auth.tunneling.disabledSchemes />
                             </systemPropertyVariables>
                         </configuration>
                     </execution>
@@ -257,6 +259,11 @@
         <dependency>
             <groupId>com.sun.xml.messaging.saaj</groupId>
             <artifactId>saaj-impl</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.littleshoot</groupId>
+            <artifactId>littleproxy</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
