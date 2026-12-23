@@ -90,7 +90,7 @@
         <cxf.osgi.jakarta.transaction.version>[2,3)</cxf.osgi.jakarta.transaction.version>
 
         <!-- please maintain alphabetical order here -->
-        <cxf.activemq.artemis.version>2.57.0</cxf.activemq.artemis.version>
+        <cxf.activemq.artemis.version>2.58.0</cxf.activemq.artemis.version>
         <cxf.ahc.version>3.0.15</cxf.ahc.version>
         <cxf.arquillian.version>1.8.1.Final</cxf.arquillian.version>
         <cxf.arquillian.weld.container.version>3.0.2.Final</cxf.arquillian.weld.container.version>
@@ -176,7 +176,7 @@
         <cxf.kerby.version>2.1.2</cxf.kerby.version>
         <cxf.ldapsdk.version>7.0.7</cxf.ldapsdk.version>
         <cxf.littleproxy.version>2.12.0</cxf.littleproxy.version>
-        <cxf.logback.classic.version>1.6.8</cxf.logback.classic.version>
+        <cxf.logback.classic.version>1.6.10</cxf.logback.classic.version>
         <cxf.lucene.version>9.12.3</cxf.lucene.version>
         <cxf.maven.core.version>3.10.3</cxf.maven.core.version>
         <cxf.micrometer.version>1.14.14</cxf.micrometer.version>
@@ -193,7 +193,7 @@
         <cxf.netty.tcnative.version>2.0.69.Final</cxf.netty.tcnative.version>
         <cxf.olingo.version>2.0.13</cxf.olingo.version>
         <cxf.openjpa.version>3.2.2</cxf.openjpa.version>
-        <cxf.opentelemetry.version>1.69.0</cxf.opentelemetry.version>
+        <cxf.opentelemetry.version>1.69.1</cxf.opentelemetry.version>
         <cxf.opentelemetry.semconv.version>1.29.0-alpha</cxf.opentelemetry.semconv.version>
         <cxf.opentracing.version>0.33.0</cxf.opentracing.version>
         <cxf.openwebbeans.version>2.0.28</cxf.openwebbeans.version>
