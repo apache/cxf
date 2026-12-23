@@ -573,6 +573,68 @@ public class ClaimsAuthorizingInterceptorTest {
         assertDenied(in, prepareMessage(classMethod, createDefaultClaim("user")));
     }
 
+    @Test
+    public void testMissingSecurityContextIsDenied() throws Exception {
+        Method open = FirstService.class.getMethod("open");
+        Message m = prepareMessage(open, createDefaultClaim("admin"));
+        m.remove(SecurityContext.class.getName());
+        assertDenied(createInterceptor(new FirstService()), m);
+    }
+
+    @Test
+    public void testMissingMethodIsDenied() {
+        assertDenied(createInterceptor(new FirstService()),
+                     prepareMessage((Method)null, createDefaultClaim("admin")));
+    }
+
+    @Test
+    public void testSeveralSecuredObjects() throws Exception {
+        ClaimsAuthorizingInterceptor in = createInterceptor(new FirstService());
+        in.setSecuredObject(new SecondService());
+
+        Method first = FirstService.class.getMethod("first");
+        in.handleMessage(prepareMessage(first, createDefaultClaim("admin")));
+        assertDenied(in, prepareMessage(first, createDefaultClaim("manager")));
+        Method second = SecondService.class.getMethod("second");
+        in.handleMessage(prepareMessage(second, createDefaultClaim("manager")));
+        assertDenied(in, prepareMessage(second, createDefaultClaim("admin")));
+    }
+
+    @Test
+    public void testMethodOfOtherClass() throws Exception {
+        ClaimsAuthorizingInterceptor in = createInterceptor(new FirstService());
+
+        // the claims apply by the method name
+        Method first = OtherService.class.getMethod("first", String.class);
+        in.handleMessage(prepareMessage(first, createDefaultClaim("admin")));
+        assertDenied(in, prepareMessage(first, createDefaultClaim("user")));
+        // not a method of the secured object
+        assertDenied(in, prepareMessage(OtherService.class.getMethod("other"), createDefaultClaim("admin")));
+    }
+
+    public static class FirstService {
+        @Claim("admin")
+        public void first() {
+        }
+
+        public void open() {
+        }
+    }
+
+    public static class SecondService {
+        @Claim("manager")
+        public void second() {
+        }
+    }
+
+    public static class OtherService {
+        public void first(String value) {
+        }
+
+        public void other() {
+        }
+    }
+
     private static ClaimsAuthorizingInterceptor createInterceptor(Object service) {
         ClaimsAuthorizingInterceptor in = new ClaimsAuthorizingInterceptor();
         in.setSecuredObject(service);
