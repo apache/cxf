@@ -65,6 +65,15 @@ public class SubjectConstraintsPerMessageTest {
 
         // The constraints set on the handler still apply if there are none on the message
         assertEquals(Collections.singletonList(".*CN=alice.*"), patterns(getter.apply(new MessageImpl())));
+
+        // A custom separator allows a constraint to contain a comma
+        Message message = createMessage("CN=bob,O=apache.org; CN=carol,O=apache.org");
+        message.put(SecurityConstants.CERT_CONSTRAINTS_SEPARATOR, ";");
+        assertEquals(Arrays.asList("CN=bob,O=apache.org", "CN=carol,O=apache.org"),
+                     patterns(getter.apply(message)));
+
+        // An empty value is treated as not configured
+        assertEquals(Collections.singletonList(".*CN=alice.*"), patterns(getter.apply(createMessage(""))));
     }
 
     private static Message createMessage(String constraints) {
