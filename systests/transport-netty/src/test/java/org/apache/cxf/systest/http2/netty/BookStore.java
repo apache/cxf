@@ -26,6 +26,7 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 import org.apache.cxf.jaxrs.ext.StreamingResponse;
@@ -62,6 +63,13 @@ public class BookStore {
         };
     }
     
+    @GET
+    @Path("/search")
+    @Produces("text/plain")
+    public String search(@QueryParam("name") String name, @QueryParam("id") String id) {
+        return name + "/" + id;
+    }
+
     @POST
     @Path("/echo")
     @Consumes("text/plain")

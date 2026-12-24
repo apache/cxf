@@ -102,6 +102,19 @@ public abstract class AbstractNettyClientServerHttp2Test extends AbstractBusClie
     }
 
     @Test
+    public void testQueryParametersWithHttp2() throws Exception {
+        final WebClient client = createWebClient("/web/bookstore/search", true);
+        assertThat(WebClient.getConfig(client).getHttpConduit(), instanceOf(NettyHttpConduit.class));
+
+        try (Response response = client.query("name", "CXF & Netty").query("id", 1).get()) {
+            assertThat(response.getStatus(), equalTo(200));
+            assertEquals("CXF & Netty/1", response.readEntity(String.class));
+        }
+
+        client.close();
+    }
+
+    @Test
     public void testBookEncodedWithHttp2() throws Exception {
         final WebClient client = createWebClient("/web/bookstore/book%20names", true);
         assertThat(WebClient.getConfig(client).getHttpConduit(), instanceOf(NettyHttpConduit.class));

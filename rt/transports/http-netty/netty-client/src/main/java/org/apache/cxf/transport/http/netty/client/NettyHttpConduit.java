@@ -171,7 +171,7 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
 
         if (StringUtils.isEmpty(uri.getPath())) {
             //hc needs to have the path be "/"
-            uri = uri.resolve("/");
+            uri = uri.resolve(uri.getRawQuery() == null ? "/" : "/?" + uri.getRawQuery());
         }
 
         message.put("http.scheme", uri.getScheme());
