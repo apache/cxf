@@ -55,7 +55,7 @@ public class NettyHttpClientRequest {
         this.request  =
             new DefaultFullHttpRequest(HttpVersion.HTTP_1_1,
                                        HttpMethod.valueOf(method),
-                                       uri.getRawPath(), content);
+                                       getRequestTarget(), content);
         // setup the default headers
         request.headers().set("Connection", "keep-alive");
         request.headers().set("Host", uri.getHost() + ":"
@@ -64,6 +64,14 @@ public class NettyHttpClientRequest {
         if (enableHttp2) {
             request.headers().set(ExtensionHeaderNames.SCHEME.text(), uri.getScheme());
         }
+    }
+
+    /**
+     * The path and the query string, as they are in the URI (they are already encoded).
+     */
+    private String getRequestTarget() {
+        final String query = uri.getRawQuery();
+        return query == null ? uri.getRawPath() : uri.getRawPath() + "?" + query;
     }
 
     public HttpRequest getRequest() {
