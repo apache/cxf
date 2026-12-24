@@ -634,7 +634,16 @@ public final class StaxUtils {
             }
         }
         XMLStreamReader reader = createXMLStreamReader(source);
-        copy(reader, writer);
+        try {
+            copy(reader, writer);
+        } catch (XMLStreamException | RuntimeException | Error e) {
+            try {
+                reader.close();
+            } catch (XMLStreamException closeEx) {
+                e.addSuppressed(closeEx);
+            }
+            throw e;
+        }
         reader.close();
     }
 

@@ -371,7 +371,7 @@ public final class IOUtils {
 
     /**
      * Load the InputStream into memory and return a ByteArrayInputStream that
-     * represents it. Closes the in stream.
+     * represents it. Closes the in stream, also when reading from it fails.
      *
      * @param in
      * @throws IOException
@@ -379,14 +379,15 @@ public final class IOUtils {
     public static ByteArrayInputStream loadIntoBAIS(InputStream in)
         throws IOException {
         Objects.requireNonNull(in, "The inputStream is required but null value was provided");
-        int i = in.available();
-        if (i < DEFAULT_BUFFER_SIZE) {
-            i = DEFAULT_BUFFER_SIZE;
+        try (InputStream ins = in) {
+            int i = ins.available();
+            if (i < DEFAULT_BUFFER_SIZE) {
+                i = DEFAULT_BUFFER_SIZE;
+            }
+            LoadingByteArrayOutputStream bout = new LoadingByteArrayOutputStream(i);
+            copy(ins, bout);
+            return bout.createInputStream();
         }
-        LoadingByteArrayOutputStream bout = new LoadingByteArrayOutputStream(i);
-        copy(in, bout);
-        in.close();
-        return bout.createInputStream();
     }
 
     public static void consume(InputStream in) throws IOException {
