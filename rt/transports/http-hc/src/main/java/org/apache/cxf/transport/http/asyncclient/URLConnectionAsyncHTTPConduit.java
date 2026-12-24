@@ -318,9 +318,14 @@ public class URLConnectionAsyncHTTPConduit extends URLConnectionHTTPConduit {
             Headers h = new Headers(outMessage);
             basicEntity.setContentType(h.determineContentType());
             boolean addHeaders = MessageUtils.getContextualBoolean(outMessage, Headers.ADD_HEADERS_PROPERTY, false);
-
+            
+            final boolean sendProxyAuth = entity.getConfig().getProxy() != null
+                    && "http".equalsIgnoreCase(entity.getURI().getScheme());
             for (Map.Entry<String, List<String>> header : h.headerMap().entrySet()) {
                 if (HttpHeaderHelper.CONTENT_TYPE.equalsIgnoreCase(header.getKey())) {
+                    continue;
+                }
+                if (HttpHeaderHelper.PROXY_AUTHORIZATION.equalsIgnoreCase(header.getKey()) && !sendProxyAuth) {
                     continue;
                 }
                 if (addHeaders || HttpHeaderHelper.COOKIE.equalsIgnoreCase(header.getKey())) {

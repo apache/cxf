@@ -100,6 +100,7 @@
                         <configuration>
                             <systemPropertyVariables>
                                 <org.apache.cxf.transport.http.forceURLConnection>true</org.apache.cxf.transport.http.forceURLConnection>
+                                <jdk.http.auth.tunneling.disabledSchemes />
                             </systemPropertyVariables>
                         </configuration>
                     </execution>
@@ -108,6 +109,7 @@
                         <configuration>
                             <systemPropertyVariables>
                                 <org.apache.cxf.transport.http.forceURLConnection>false</org.apache.cxf.transport.http.forceURLConnection>
+                                <jdk.http.auth.tunneling.disabledSchemes />
                             </systemPropertyVariables>
                         </configuration>
                     </execution>
