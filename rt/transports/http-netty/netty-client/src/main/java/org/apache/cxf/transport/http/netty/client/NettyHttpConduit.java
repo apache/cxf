@@ -170,7 +170,6 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
         message.put(USE_ASYNC, Boolean.TRUE);
 
         if (StringUtils.isEmpty(uri.getPath())) {
-            //hc needs to have the path be "/"
             uri = uri.resolve(uri.getRawQuery() == null ? "/" : "/?" + uri.getRawQuery());
         }
 
