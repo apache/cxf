@@ -52,7 +52,7 @@ public class WSDLToJavaScriptProcessor extends WSDLToProcessor {
         super.process();
 
         ServiceInfo serviceInfo = context.get(ServiceInfo.class);
-        File jsFile = getOutputFile(serviceInfo.getName().getLocalPart() + ".js");
+        File jsFile = getOutputFile(toFileName(serviceInfo.getName().getLocalPart()) + ".js");
 
         BasicNameManager nameManager = BasicNameManager.newNameManager(serviceInfo, null);
         NamespacePrefixAccumulator prefixManager = new NamespacePrefixAccumulator(serviceInfo
@@ -97,6 +97,11 @@ public class WSDLToJavaScriptProcessor extends WSDLToProcessor {
         } catch (IOException e) {
             throw new ToolException(e);
         }
+    }
+
+    // the service name comes from the WSDL, it must not be able to select another directory
+    private static String toFileName(String serviceName) {
+        return serviceName.replaceAll("[/\\\\:*?\"<>|\\p{Cntrl}]", "_");
     }
 
     private File getOutputFile(String defaultOutputFile) {

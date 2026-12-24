@@ -256,16 +256,8 @@ public final class ParticleInfo implements ItemInfo {
             // we are assuming here that we are not dealing, in close proximity,
             // with elements with identical local names and different
             // namespaces.
-            elementInfo.javascriptName = elementQName.getLocalPart();
-            String schemaDefaultValue = element.getDefaultValue();
-            /*
-             * Schema default values are carried as strings.
-             * In javascript, for actual strings, we need quotes, but not for
-             * numbers. The following is a trick.
-             */
-            schemaDefaultValue = protectDefaultValue(schemaDefaultValue);
-
-            elementInfo.defaultValue = schemaDefaultValue;
+            elementInfo.javascriptName = JavascriptUtils.javaScriptNameToken(elementQName.getLocalPart());
+            elementInfo.defaultValue = JavascriptUtils.defaultValueLiteral(element.getDefaultValue());
             factorySetupType(element, schemaCollection, elementInfo);
 
             elementInfo.isGroup = false;
@@ -281,40 +273,6 @@ public final class ParticleInfo implements ItemInfo {
             elementInfo.type = null; // runtime for any.
             elementInfo.isGroup = false;
         }
-    }
-
-    private static String protectDefaultValue(String schemaDefaultValue) {
-        if (schemaDefaultValue == null) {
-            return null;
-        }
-        boolean leaveAlone = false;
-        try {
-            Long.parseLong(schemaDefaultValue);
-            leaveAlone = true;
-        } catch (NumberFormatException nfe) {
-            try {
-                Double.parseDouble(schemaDefaultValue);
-                leaveAlone = true;
-            } catch (NumberFormatException nfe2) {
-                //
-            }
-        }
-        if (!leaveAlone) {
-            StringBuilder builder = new StringBuilder();
-            builder.append('\'');
-            for (char c : schemaDefaultValue.toCharArray()) {
-                if (c == '\'') {
-                    builder.append("\\'");
-                } else if (c == '\\') {
-                    builder.append("\\\\");
-                } else {
-                    builder.append(c);
-                }
-            }
-            builder.append('\'');
-            schemaDefaultValue = builder.toString();
-        }
-        return schemaDefaultValue;
     }
 
     private static void factorySetupType(XmlSchemaElement element, SchemaCollection schemaCollection,

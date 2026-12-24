@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 import javax.xml.namespace.QName;
 
@@ -77,6 +78,9 @@ public class JavascriptUtils {
     private static final Logger LOG = LogUtils.getL7dLogger(JavascriptUtils.class);
 
     private static final String NL = "\n";
+    // the numbers which are the same in a schema and in JavaScript
+    private static final Pattern NUMBER =
+        Pattern.compile("[+-]?(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?|Infinity)|NaN");
     private static final Map<String, String> DEFAULT_VALUE_FOR_SIMPLE_TYPE = new HashMap<>();
     static {
         DEFAULT_VALUE_FOR_SIMPLE_TYPE.put("int", "0");
@@ -128,11 +132,80 @@ public class JavascriptUtils {
     }
 
     public static String protectSingleQuotes(String value) {
-        return value.replaceAll("'", "\\'");
+        return escapeString(value);
     }
 
     public String escapeStringQuotes(String data) {
-        return data.replace("'", "\\'");
+        return escapeString(data);
+    }
+
+    /**
+     * Escape a value so that it can be written between single quotes as a JavaScript
+     * string literal.
+     *
+     * @param value the value, typically taken from a contract
+     * @return the escaped value, without surrounding quotes; null if the value is null
+     */
+    public static String escapeString(String value) {
+        return escapeString(value, '\'');
+    }
+
+    /**
+     * Escape a value so that it can be written as a JavaScript string literal.
+     *
+     * @param value the value, typically taken from a contract
+     * @param quote the quote which surrounds the literal, either ' or "
+     * @return the escaped value, without surrounding quotes; null if the value is null
+     */
+    public static String escapeString(String value, char quote) {
+        if (value == null) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder(value.length() + 8);
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '\\' || c == quote) {
+                sb.append('\\').append(c);
+            } else if (isLineTerminatorOrControl(c)) {
+                sb.append(String.format("\\u%04x", (int)c));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Make a value safe to be written into a single line JavaScript comment, by
+     * replacing the characters which would end the comment.
+     *
+     * @param value the value, typically taken from a contract
+     */
+    public static String escapeComment(Object value) {
+        String text = String.valueOf(value);
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            sb.append(isLineTerminatorOrControl(c) ? ' ' : c);
+        }
+        return sb.toString();
+    }
+
+    private static boolean isLineTerminatorOrControl(char c) {
+        // U+2028 and U+2029 are line terminators in JavaScript
+        return Character.isISOControl(c) || c == '\u2028' || c == '\u2029';
+    }
+
+    /**
+     * Turn a default value from a schema into a JavaScript literal. Schema default
+     * values are carried as strings. In JavaScript, actual strings need quotes, but
+     * numbers do not.
+     */
+    static String defaultValueLiteral(String value) {
+        if (value == null || NUMBER.matcher(value).matches()) {
+            return value;
+        }
+        return '\'' + escapeString(value) + '\'';
     }
 
     /**
@@ -231,8 +304,27 @@ public class JavascriptUtils {
         }
     }
 
+    /**
+     * Turn a name into one which can be used in a JavaScript identifier. Characters
+     * which are not allowed in an identifier are replaced by '_', and '_' is added
+     * in front of a name starting with a character, such as a digit, which is only
+     * allowed further on. Other names are returned unchanged.
+     */
     public static String javaScriptNameToken(String token) {
-        return token;
+        if (token == null || token.isEmpty()) {
+            return token;
+        }
+        StringBuilder sb = new StringBuilder(token.length() + 1);
+        token.codePoints().forEach(c -> sb.appendCodePoint(isIdentifierPart(c) ? c : '_'));
+        int first = sb.codePointAt(0);
+        if (first != '_' && first != '$' && !Character.isUnicodeIdentifierStart(first)) {
+            sb.insert(0, '_');
+        }
+        return sb.toString();
+    }
+
+    private static boolean isIdentifierPart(int c) {
+        return c == '$' || Character.isUnicodeIdentifierPart(c) && !Character.isIdentifierIgnorable(c);
     }
 
     /**
@@ -383,7 +475,7 @@ public class JavascriptUtils {
             // by 'any'.
             appendExpression(jsVar
                              + ".serialize(cxfjsutils, '"
-                             + elementInfo.getXmlName() + "', null)");
+                             + escapeString(elementInfo.getXmlName()) + "', null)");
         } else { // simple type
             appendString("<" + elementInfo.getXmlName() + ">");
             if (mtom) {
@@ -434,9 +526,9 @@ public class JavascriptUtils {
         startIf("anySerializer");
         appendExpression(jsVar
                          + ".serialize(cxfjsutils, '"
-                         + elementInfo.getXmlName() + "', typeAttr)");
+                         + escapeString(elementInfo.getXmlName()) + "', typeAttr)");
         appendElse(); // simple type or raw
-        appendExpression("'<" + elementInfo.getXmlName() + " ' + typeAttr + " + "'>'");
+        appendExpression("'<" + escapeString(elementInfo.getXmlName()) + " ' + typeAttr + " + "'>'");
         startIf("!anyHolder.raw");
         appendExpression("cxfjsutils.escapeXmlEntities(" + jsVar + ")");
         appendElse();
