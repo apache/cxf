@@ -354,19 +354,10 @@ public class AbstractXmlSigInHandler extends AbstractXmlSecInHandler {
     }
 
     Collection<Pattern> getSubjectContraints(Message msg) throws PatternSyntaxException {
-        String certConstraints =
-            (String)SecurityUtils.getSecurityPropertyValue(SecurityConstants.SUBJECT_CERT_CONSTRAINTS, msg);
-        // Check the message property first. If this is not null then use it. Otherwise pick up
-        // the constraints set as a property
-        if (certConstraints != null) {
-            // Do not store these in subjectDNPatterns, as it is shared by concurrent requests
-            Collection<Pattern> messagePatterns = new ArrayList<>();
-            for (String certConstraint : certConstraints.split(",")) {
-                messagePatterns.add(Pattern.compile(certConstraint.trim()));
-            }
-            return messagePatterns;
-        }
-        return subjectDNPatterns;
+        // Check the message properties first. If no constraints are configured there then use the
+        // constraints set via setSubjectConstraints
+        Collection<Pattern> messagePatterns = SecurityUtils.getSubjectCertConstraints(msg);
+        return messagePatterns.isEmpty() ? subjectDNPatterns : messagePatterns;
     }
 
 }
