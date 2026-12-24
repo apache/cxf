@@ -52,7 +52,7 @@ public class NamespacePrefixAccumulator {
     }
 
     private static String escapeXmlAttribute(String value) {
-        return value.replace("&", "&amp;").replace("<", "&lt;").replace("'", "&apos;");
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("'", "&apos;");
     }
 
     public String getAttributes() {
