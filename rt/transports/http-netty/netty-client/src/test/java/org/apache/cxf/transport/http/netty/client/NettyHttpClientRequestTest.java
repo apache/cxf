@@ -41,4 +41,15 @@ public class NettyHttpClientRequestTest {
         Assert.assertEquals("/my%20path", httpRequest.uri());
         Assert.assertEquals("/my path", uri.getPath());
     }
+
+    @Test
+    public void testCreateRequestWithQueryString() throws URISyntaxException {
+        // the query string is sent as is, the fragment isn't
+        URI uri = new URI("http://localhost:8080/my%20path?a=1%262&b=x+y%C3%A9&url=http://test/#top");
+        NettyHttpClientRequest nettyHttpClientRequest = new NettyHttpClientRequest(uri, "GET", false);
+        nettyHttpClientRequest.createRequest(new EmptyByteBuf(ByteBufAllocator.DEFAULT));
+
+        Assert.assertEquals("/my%20path?a=1%262&b=x+y%C3%A9&url=http://test/",
+            nettyHttpClientRequest.getRequest().uri());
+    }
 }
