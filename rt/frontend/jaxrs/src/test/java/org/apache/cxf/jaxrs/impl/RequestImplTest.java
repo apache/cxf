@@ -336,4 +336,70 @@ public class RequestImplTest {
         assertNull("Dates must not be checked if tags do not match", rb);
     }
 
+    @Test
+    public void testIfMatchListOfEtags() {
+        metadata.putSingle(HttpHeaders.IF_MATCH, "\"abc\", \"123\",\"x,y\"");
+        m.put(Message.HTTP_REQUEST_METHOD, "PUT");
+
+        assertNull(new RequestImpl(m).evaluatePreconditions(new EntityTag("abc")));
+        assertNull(new RequestImpl(m).evaluatePreconditions(new EntityTag("123")));
+        assertNull(new RequestImpl(m).evaluatePreconditions(new EntityTag("x,y")));
+        assertNull(new RequestImpl(m).evaluatePreconditions(new Date(), new EntityTag("123")));
+        assertPreconditionStatus(412, new EntityTag("124"));
+        assertPreconditionStatus(412, new EntityTag("x"));
+    }
+
+    @Test
+    public void testIfMatchListRequiresStrongComparison() {
+        metadata.putSingle(HttpHeaders.IF_MATCH, "\"abc\", W/\"123\"");
+
+        assertPreconditionStatus(412, new EntityTag("123"));
+        assertPreconditionStatus(412, new EntityTag("123", true));
+        assertPreconditionStatus(412, new EntityTag("abc", true));
+    }
+
+    @Test
+    public void testIfMatchStarInsideList() {
+        metadata.putSingle(HttpHeaders.IF_MATCH, "\"abc\", *");
+
+        assertPreconditionStatus(412, new EntityTag("123"));
+    }
+
+    @Test
+    public void testIfNoneMatchListOfEtags() {
+        metadata.putSingle(HttpHeaders.IF_NONE_MATCH, "\"abc\", W/\"123\",\"x,y\"");
+
+        assertPreconditionStatus(304, new EntityTag("abc"));
+        assertPreconditionStatus(304, new EntityTag("123", true));
+        assertPreconditionStatus(304, new EntityTag("x,y"));
+        assertNull(new RequestImpl(m).evaluatePreconditions(new EntityTag("124")));
+        assertNull(new RequestImpl(m).evaluatePreconditions(new EntityTag("x")));
+    }
+
+    @Test
+    public void testIfNoneMatchUsesWeakComparison() {
+        metadata.putSingle(HttpHeaders.IF_NONE_MATCH, "W/\"123\"");
+        assertPreconditionStatus(304, new EntityTag("123"));
+        assertPreconditionStatus(304, new EntityTag("123", true));
+
+        metadata.putSingle(HttpHeaders.IF_NONE_MATCH, "\"123\"");
+        assertPreconditionStatus(304, new EntityTag("123", true));
+    }
+
+    @Test
+    public void testIfNoneMatchPut() {
+        m.put(Message.HTTP_REQUEST_METHOD, "PUT");
+        metadata.putSingle(HttpHeaders.IF_NONE_MATCH, "\"abc\", W/\"123\"");
+
+        assertPreconditionStatus(412, new EntityTag("abc"));
+        assertPreconditionStatus(412, new EntityTag("123"));
+        assertNull(new RequestImpl(m).evaluatePreconditions(new EntityTag("124")));
+    }
+
+    private void assertPreconditionStatus(int status, EntityTag eTag) {
+        ResponseBuilder rb = new RequestImpl(m).evaluatePreconditions(eTag);
+        assertNotNull("Precondition must not be met", rb);
+        assertEquals(status, rb.build().getStatus());
+    }
+
 }
