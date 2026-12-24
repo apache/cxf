@@ -91,9 +91,9 @@ public class SchemaJavascriptBuilder {
         xmlSchema = schema;
         code = new StringBuilder(512);
         code.append("//\n");
-        code.append("// Definitions for schema: ").append(schema.getTargetNamespace());
+        code.append("// Definitions for schema: ").append(JavascriptUtils.escapeComment(schema.getTargetNamespace()));
         if (schema.getSourceURI() != null) {
-            code.append("\n//  ").append(schema.getSourceURI());
+            code.append("\n//  ").append(JavascriptUtils.escapeComment(schema.getSourceURI()));
         }
         code.append("\n//\n");
 
@@ -118,10 +118,11 @@ public class SchemaJavascriptBuilder {
                 if (XmlSchemaUtils.isEumeration(simpleType)) {
                     List<String> values = XmlSchemaUtils.enumeratorValues(simpleType);
                     code.append("//\n");
-                    code.append("// Simple type (enumeration) ").append(simpleType.getQName()).append('\n');
+                    code.append("// Simple type (enumeration) ")
+                        .append(JavascriptUtils.escapeComment(simpleType.getQName())).append('\n');
                     code.append("//\n");
                     for (String value : values) {
-                        code.append("// - ").append(value).append('\n');
+                        code.append("// - ").append(JavascriptUtils.escapeComment(value)).append('\n');
                     }
                 }
             }
@@ -182,7 +183,8 @@ public class SchemaJavascriptBuilder {
 
         String typeObjectName = nameManager.getJavascriptName(name);
         code.append("//\n");
-        code.append("// Constructor for XML Schema item ").append(name.toString()).append('\n');
+        code.append("// Constructor for XML Schema item ")
+            .append(JavascriptUtils.escapeComment(name)).append('\n');
         code.append("//\n");
         code.append("function ").append(typeObjectName).append(" () {\n");
         // to assist in debugging we put a type property into every object.
@@ -230,7 +232,8 @@ public class SchemaJavascriptBuilder {
             accessors.append("// - xs:any\n");
         } else {
             if (itemInfo.getType() != null) {
-                accessors.append("// - element type is ").append(itemInfo.getType().getQName()).append('\n');
+                accessors.append("// - element type is ")
+                    .append(JavascriptUtils.escapeComment(itemInfo.getType().getQName())).append('\n');
             }
         }
 
@@ -300,7 +303,7 @@ public class SchemaJavascriptBuilder {
         utils = new JavascriptUtils(code);
         String functionName = nameManager.getJavascriptName(name) + "_" + "serialize";
         code.append("//\n");
-        code.append("// Serialize ").append(name).append('\n');
+        code.append("// Serialize ").append(JavascriptUtils.escapeComment(name)).append('\n');
         code.append("//\n");
         code.append("function ").append(functionName).append("(cxfjsutils, elementName, extraNamespaces) {\n");
         utils.startXmlStringAccumulator("xml");
@@ -425,11 +428,11 @@ public class SchemaJavascriptBuilder {
             String ns = namespaces[x];
             nslist.append('\'');
             if ("##targetNamespace".equals(ns)) {
-                nslist.append(xmlSchema.getTargetNamespace());
+                nslist.append(JavascriptUtils.escapeString(xmlSchema.getTargetNamespace()));
             } else if ("##local".equals(ns)) {
                 // nothing, empty string
             } else {
-                nslist.append(ns);
+                nslist.append(JavascriptUtils.escapeString(ns));
             }
             nslist.append('\'');
             if (x < namespaces.length - 1) {
@@ -475,11 +478,13 @@ public class SchemaJavascriptBuilder {
 
         String nextLocalPartConstant = "null";
         if (nextElement != null) {
-            nextLocalPartConstant = "'" + nextElement.getQName().getLocalPart() + "'";
+            nextLocalPartConstant =
+                "'" + JavascriptUtils.escapeString(nextElement.getQName().getLocalPart()) + "'";
         }
 
         utils.appendLine("var matcher = new org_apache_cxf_any_ns_matcher(" + matchType + ", '"
-                         + xmlSchema.getTargetNamespace() + "'" + ", " + namespaceList + ", "
+                         + JavascriptUtils.escapeString(xmlSchema.getTargetNamespace())
+                         + "'" + ", " + namespaceList + ", "
                          + nextLocalPartConstant + ");");
 
         if (array) {
@@ -574,12 +579,13 @@ public class SchemaJavascriptBuilder {
             elementNamespaceURI = "";
         }
 
-        String localName = elementQName.getLocalPart();
+        String nodeNameArgs = "'" + JavascriptUtils.escapeString(elementNamespaceURI) + "', '"
+            + JavascriptUtils.escapeString(elementQName.getLocalPart()) + "'";
         String valueTarget = "item";
 
         if (itemInfo.isOptional() || itemInfo.isArray()) {
-            utils.startIf("curElement != null && cxfjsutils.isNodeNamedNS(curElement, '"
-                          + elementNamespaceURI + "', '" + localName + "')");
+            utils.startIf("curElement != null && cxfjsutils.isNodeNamedNS(curElement, "
+                          + nodeNameArgs + ")");
             if (itemInfo.isArray()) {
                 utils.appendLine("item = [];");
                 utils.startDo();
@@ -617,8 +623,8 @@ public class SchemaJavascriptBuilder {
             utils.appendLine("item.push(arrayItem);");
             utils.appendLine("curElement = cxfjsutils.getNextElementSibling(curElement);");
             utils.endBlock();
-            utils.appendLine("  while(curElement != null && cxfjsutils.isNodeNamedNS(curElement, '"
-                             + elementNamespaceURI + "', '" + localName + "'));");
+            utils.appendLine("  while(curElement != null && cxfjsutils.isNodeNamedNS(curElement, "
+                             + nodeNameArgs + "));");
         }
         utils.appendLine("newobject." + accessorName + "(item);");
         utils.appendLine("var item = null;");

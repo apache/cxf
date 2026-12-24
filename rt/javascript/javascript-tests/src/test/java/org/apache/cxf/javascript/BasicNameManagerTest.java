@@ -37,4 +37,30 @@ public class BasicNameManagerTest {
         assertEquals("george_bill_fred", jsp);
     }
 
+    @Test
+    public void testNameToken() {
+        assertEquals("ThisIsA_Test", JavascriptUtils.javaScriptNameToken("ThisIsA_Test"));
+        assertEquals("$caf\u00e9", JavascriptUtils.javaScriptNameToken("$caf\u00e9"));
+        assertEquals("a_b_c_d", JavascriptUtils.javaScriptNameToken("a.b-c\u2028d"));
+        assertEquals("_1a", JavascriptUtils.javaScriptNameToken("1a"));
+        assertEquals("a____", JavascriptUtils.javaScriptNameToken("a(){\u0000"));
+    }
+
+    @Test
+    public void testEscapeString() {
+        assertEquals("http://a/b?c=\"d\"", JavascriptUtils.escapeString("http://a/b?c=\"d\""));
+        assertEquals("\\\\\\'\\u000a\\u000d\\u2028\\u2029", JavascriptUtils.escapeString("\\'\n\r\u2028\u2029"));
+        assertEquals("'\\\"", JavascriptUtils.escapeString("'\"", '"'));
+    }
+
+    @Test
+    public void testDefaultValueLiteral() {
+        for (String number : new String[] {"0", "-12", "+1.50", ".5", "1e10", "NaN"}) {
+            assertEquals(number, JavascriptUtils.defaultValueLiteral(number));
+        }
+        assertEquals("'1d'", JavascriptUtils.defaultValueLiteral("1d"));
+        assertEquals("''", JavascriptUtils.defaultValueLiteral(""));
+        assertEquals("'it\\'s'", JavascriptUtils.defaultValueLiteral("it's"));
+    }
+
 }

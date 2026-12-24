@@ -145,11 +145,12 @@ public final class AttributeInfo implements ItemInfo {
             // we are assuming here that we are not dealing, in close proximity,
             // with elements with identical local names and different
             // namespaces.
-            attributeInfo.javascriptName = attribute.getQName().getLocalPart();
-            attributeInfo.defaultValue = attribute.getDefaultValue();
+            attributeInfo.javascriptName =
+                JavascriptUtils.javaScriptNameToken(attribute.getQName().getLocalPart());
             attributeInfo.fixedValue = attribute.getFixedValue();
             attributeInfo.use = attribute.getUse();
             factorySetupType(attribute, schemaCollection, attributeInfo);
+            attributeInfo.defaultValue = attributeInfo.toLiteral(attribute.getDefaultValue());
         } else { // any
             attributeInfo.any = true;
             attributeInfo.xmlName = null; // unknown until runtime.
@@ -235,9 +236,17 @@ public final class AttributeInfo implements ItemInfo {
      */
     public String getDefaultValue() {
         if (defaultValue == null && fixedValue != null) {
-            return fixedValue;
+            return toLiteral(fixedValue);
         }
         return defaultValue;
+    }
+
+    private String toLiteral(String value) {
+        if (type != null && Constants.XSD_BOOLEAN.equals(type.getQName())
+            && ("true".equals(value) || "false".equals(value))) {
+            return value;
+        }
+        return JavascriptUtils.defaultValueLiteral(value);
     }
 
     /**

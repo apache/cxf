@@ -46,9 +46,13 @@ public class NamespacePrefixAccumulator {
 
     public void collect(String prefix, String uri) {
         if (!("".equals(uri)) && !prefixes.contains(prefix)) {
-            attributes.append("xmlns:").append(prefix).append("='").append(uri).append("' ");
+            attributes.append("xmlns:").append(prefix).append("='").append(escapeXmlAttribute(uri)).append("' ");
             prefixes.add(prefix);
         }
+    }
+
+    private static String escapeXmlAttribute(String value) {
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace("'", "&apos;");
     }
 
     public String getAttributes() {

@@ -141,7 +141,7 @@ public class ServiceJavascriptBuilder extends ServiceModelVisitor {
 
     @Override
     public void begin(InterfaceInfo intf) {
-        code.append("\n// Javascript for ").append(intf.getName()).append("\n\n");
+        code.append("\n// Javascript for ").append(JavascriptUtils.escapeComment(intf.getName())).append("\n\n");
 
         currentInterfaceClassName = nameManager.getJavascriptName(intf.getName());
         operationsWithNameConflicts = new HashSet<>();
@@ -156,7 +156,7 @@ public class ServiceJavascriptBuilder extends ServiceModelVisitor {
         utils.appendLine("this.jsutils.interfaceObject = this;");
         utils.appendLine("this.synchronous = false;");
         if (endpointAddress != null) {
-            utils.appendLine("this.url = '" + endpointAddress + "';");
+            utils.appendLine("this.url = '" + JavascriptUtils.escapeString(endpointAddress) + "';");
         } else {
             utils.appendLine("this.url = null;");
         }
@@ -184,10 +184,11 @@ public class ServiceJavascriptBuilder extends ServiceModelVisitor {
                 if (elementType != null && elementType.getQName() != null) {
                     name = elementType.getQName();
                 }
-                utils.appendLine("this.globalElementSerializers['" + name + "'] = "
+                String key = JavascriptUtils.escapeString(name.toString());
+                utils.appendLine("this.globalElementSerializers['" + key + "'] = "
                                  + nameManager.getJavascriptName(name)
                                  + "_serialize;");
-                utils.appendLine("this.globalElementDeserializers['" + name + "'] = "
+                utils.appendLine("this.globalElementDeserializers['" + key + "'] = "
                                  + nameManager.getJavascriptName(name)
                                  + "_deserialize;");
             }
@@ -199,11 +200,12 @@ public class ServiceJavascriptBuilder extends ServiceModelVisitor {
                 if (JavascriptUtils.notVeryComplexType(type)) {
                     continue;
                 }
+                String key = JavascriptUtils.escapeString(name.toString());
                 // the names are misleading, but that's OK.
-                utils.appendLine("this.globalElementSerializers['" + name + "'] = "
+                utils.appendLine("this.globalElementSerializers['" + key + "'] = "
                                  + nameManager.getJavascriptName(name)
                                  + "_serialize;");
-                utils.appendLine("this.globalElementDeserializers['" + name + "'] = "
+                utils.appendLine("this.globalElementDeserializers['" + key + "'] = "
                                  + nameManager.getJavascriptName(name)
                                  + "_deserialize;");
             }
@@ -292,11 +294,11 @@ public class ServiceJavascriptBuilder extends ServiceModelVisitor {
         MessageInfo inputMessage = currentOperation.getInput();
 
         code.append("//\n");
-        code.append("// Operation ").append(currentOperation.getName()).append('\n');
+        code.append("// Operation ").append(JavascriptUtils.escapeComment(currentOperation.getName())).append('\n');
         if (!isWrapped) {
             code.append("// - bare operation. Parameters:\n");
             for (ParticleInfo ei : unwrappedElementsAndNames) {
-                code.append("// - ").append(getElementObjectName(ei)).append('\n');
+                code.append("// - ").append(JavascriptUtils.escapeComment(getElementObjectName(ei))).append('\n');
             }
         } else {
             code.append("// Wrapped operation.\n");
@@ -331,7 +333,7 @@ public class ServiceJavascriptBuilder extends ServiceModelVisitor {
                     code.append("// - Object constructor is "
                                     ).append(nameManager.getJavascriptName(baseName)).append('\n');
                 } else if (type != null) {
-                    code.append("// - simple type ").append(type.getQName());
+                    code.append("// - simple type ").append(JavascriptUtils.escapeComment(type.getQName()));
                 }
             }
         }
@@ -379,7 +381,7 @@ public class ServiceJavascriptBuilder extends ServiceModelVisitor {
 
         if (soapBindingInfo != null) {
             String action = soapBindingInfo.getSoapAction(currentOperation);
-            utils.appendLine("requestHeaders['SOAPAction'] = '" + action + "';");
+            utils.appendLine("requestHeaders['SOAPAction'] = '" + JavascriptUtils.escapeString(action) + "';");
         }
 
         // default 'method' by passing null. Is there some place this lives in the
@@ -542,7 +544,8 @@ public class ServiceJavascriptBuilder extends ServiceModelVisitor {
             } else if (type != null) {
                 utils.appendLine("// Unsupported construct " + type.getClass());
             } else {
-                utils.appendLine("// No type for element " + element.getXmlName());
+                utils.appendLine("// No type for element "
+                                 + JavascriptUtils.escapeComment(element.getXmlName()));
             }
         }
         code.append("}\n");
@@ -596,7 +599,8 @@ public class ServiceJavascriptBuilder extends ServiceModelVisitor {
             SoapVersion soapVersion = soapBindingInfo.getSoapVersion();
             assert soapVersion.getVersion() == 1.1;
             utils.appendLine("var xml;");
-            utils.appendLine("xml = cxfjsutils.beginSoap11Message(\"" + prefixAccumulator.getAttributes()
+            utils.appendLine("xml = cxfjsutils.beginSoap11Message(\""
+                             + JavascriptUtils.escapeString(prefixAccumulator.getAttributes(), '"')
                              + "\");");
         } else {
             // other alternative is XML, which isn't really all here yet.
@@ -815,7 +819,8 @@ public class ServiceJavascriptBuilder extends ServiceModelVisitor {
     public void begin(ServiceInfo service) {
 
         code.append("//\n");
-        code.append("// Definitions for service: ").append(service.getName().toString()).append('\n');
+        code.append("// Definitions for service: ")
+            .append(JavascriptUtils.escapeComment(service.getName())).append('\n');
         code.append("//\n");
 
         BindingInfo xml = null;
@@ -929,7 +934,7 @@ public class ServiceJavascriptBuilder extends ServiceModelVisitor {
         String portClassName = currentInterfaceClassName + "_"
             + nameManager.getJavascriptName(endpointInfo.getName());
         code.append("function ").append(portClassName).append(" () {\n");
-        code.append("  this.url = '").append(address).append("';\n");
+        code.append("  this.url = '").append(JavascriptUtils.escapeString(address)).append("';\n");
         code.append("}\n");
         code.append(portClassName).append(".prototype = new ").append(currentInterfaceClassName).append(";\n");
     }

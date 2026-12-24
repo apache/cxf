@@ -140,8 +140,6 @@ public class BasicNameManager implements NameManager {
         if (nsprefix == null) {
             nsprefix = defineFallbackPrefix(qname.getNamespaceURI());
         }
-        return nsprefix
-               + "_"
-               + qname.getLocalPart();
+        return JavascriptUtils.javaScriptNameToken(nsprefix + "_" + qname.getLocalPart());
     }
 }

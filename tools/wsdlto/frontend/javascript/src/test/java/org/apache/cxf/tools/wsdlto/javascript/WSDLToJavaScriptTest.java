@@ -19,10 +19,12 @@
 
 package org.apache.cxf.tools.wsdlto.javascript;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 
 import org.apache.cxf.tools.common.ProcessorTestBase;
 import org.apache.cxf.tools.common.ToolConstants;
@@ -31,6 +33,7 @@ import org.apache.cxf.tools.common.ToolContext;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -95,6 +98,26 @@ public class WSDLToJavaScriptTest extends ProcessorTestBase {
         assertEquals("Number of '{' does not match number of '}' in generated JavaScript.",
                 countChar(javascript, '{'),
                 countChar(javascript, '}'));
+    }
+
+    // the service name must not select a file outside of the output directory
+    @Test
+    public void testServiceNameWithPath() throws Exception {
+        Path wsdl = output.toPath().resolve("path.wsdl");
+        String text = new String(Files.readAllBytes(Paths.get(new URI(getLocation("hello_world_ref.wsdl")))),
+                                 StandardCharsets.UTF_8);
+        Files.write(wsdl, text.replace("\"SOAPService\"", "\"../escaped\"").getBytes(StandardCharsets.UTF_8));
+        Path outputDir = Files.createDirectories(output.toPath().resolve("nested"));
+
+        ToolContext context = new ToolContext();
+        context.put(ToolConstants.CFG_WSDLURL, wsdl.toUri().toString());
+        context.put(ToolConstants.CFG_OUTPUTDIR, outputDir.toString());
+        JavaScriptContainer container = new JavaScriptContainer(null);
+        container.setContext(context);
+        container.execute();
+
+        assertFalse(Files.exists(output.toPath().resolve("escaped.js")));
+        assertTrue(Files.isReadable(outputDir.resolve(".._escaped.js")));
     }
 
 }
