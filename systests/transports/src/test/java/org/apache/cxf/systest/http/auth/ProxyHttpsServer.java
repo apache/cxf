@@ -1,0 +1,101 @@
+/**
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+package org.apache.cxf.systest.http.auth;
+
+import java.security.KeyStore;
+
+import org.apache.cxf.common.classloader.ClassLoaderUtils;
+import org.apache.cxf.testutil.common.AbstractBusTestServerBase;
+import org.apache.http.conn.ssl.NoopHostnameVerifier;
+import org.eclipse.jetty.ee10.webapp.WebAppContext;
+import org.eclipse.jetty.http.HttpVersion;
+import org.eclipse.jetty.server.Handler;
+import org.eclipse.jetty.server.HttpConfiguration;
+import org.eclipse.jetty.server.HttpConnectionFactory;
+import org.eclipse.jetty.server.SecureRequestCustomizer;
+import org.eclipse.jetty.server.ServerConnector;
+import org.eclipse.jetty.server.SslConnectionFactory;
+import org.eclipse.jetty.server.handler.DefaultHandler;
+import org.eclipse.jetty.util.ssl.SslContextFactory;
+
+
+public class ProxyHttpsServer extends AbstractBusTestServerBase {
+    public static final String HTTP_PORT = allocatePort(ProxyHttpsServer.class, 0);
+    public static final String HTTPS_PORT = allocatePort(ProxyHttpsServer.class, 1);
+
+    private org.eclipse.jetty.server.Server server;
+
+    protected void run() {
+        server = new org.eclipse.jetty.server.Server(Integer.parseInt(HTTP_PORT));
+
+        try {
+            final KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+            keyStore.load(ClassLoaderUtils.getResourceAsStream("keys/Bethal.jks",
+                this.getClass()), "password".toCharArray());
+            final SslContextFactory.Server sslContextFactory = new SslContextFactory.Server();
+            sslContextFactory.setKeyStore(keyStore);
+            sslContextFactory.setKeyStorePassword("password");
+            sslContextFactory.setHostnameVerifier(NoopHostnameVerifier.INSTANCE);
+            sslContextFactory.setSniRequired(false);
+
+            final HttpConfiguration httpsConfig = new HttpConfiguration();
+            httpsConfig.setSecureScheme("https");
+            httpsConfig.setSecurePort(Integer.parseInt(HTTPS_PORT));
+            httpsConfig.addCustomizer(new SecureRequestCustomizer(false));
+
+            final ServerConnector sslConnector = new ServerConnector(
+                    server,
+                    new SslConnectionFactory(sslContextFactory, HttpVersion.HTTP_1_1.asString()),
+                    new HttpConnectionFactory(httpsConfig)
+                );
+            sslConnector.setPort(httpsConfig.getSecurePort());
+
+            WebAppContext webappcontext = new WebAppContext();
+            webappcontext.setContextPath("/proxyauth");
+            webappcontext.setBaseResourceAsString(this.getClass().getResource("/proxyauth").toString());
+    
+            Handler.Collection handlers = new Handler.Sequence();
+            handlers.setHandlers(new Handler[] {webappcontext, new DefaultHandler()});
+
+            server.addConnector(sslConnector);
+            server.setHandler(handlers);
+
+            server.start();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+    public void tearDown() throws Exception {
+        if (server != null) {
+            server.stop();
+            server.destroy();
+            server = null;
+        }
+    }
+    public static void main(String[] args) {
+        try {
+            ProxyHttpsServer s = new ProxyHttpsServer();
+            s.start();
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            System.exit(-1);
+        }
+    }
+
+}
