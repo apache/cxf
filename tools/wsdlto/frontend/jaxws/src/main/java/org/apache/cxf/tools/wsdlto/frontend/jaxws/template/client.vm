@@ -120,7 +120,7 @@ ${indent}System.out.println("${method.Name}.${paramValueName}=" + ${paramValueNa
 #if($method.Exceptions.size() > 0)
         }#foreach($exception in $method.Exceptions)
  catch ($exception.ClassName e) {
-            System.out.println("Expected exception: $exception.Name has occurred.");
+            System.out.println("Expected exception: $esc.literal($exception.Name) has occurred.");
             System.out.println(e.toString());
         }#end
 #end
