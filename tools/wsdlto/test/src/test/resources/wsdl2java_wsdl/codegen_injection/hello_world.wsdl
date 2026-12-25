@@ -148,10 +148,10 @@
     <wsdl:message name="testDocLitFaultResponse">
         <wsdl:part name="out" element="x1:testDocLitFaultResponse"/>
     </wsdl:message>
-    <wsdl:message name="NoSuchCodeLitFault">
+    <wsdl:message name="NoSuchCodeLitFault&#10;int PWNED2 = 1; //">
         <wsdl:part name="NoSuchCodeLit" element="x1:NoSuchCodeLit"/>
     </wsdl:message>
-    <wsdl:message name="BadRecordLitFault">
+    <wsdl:message name="BadRecordLitFault&quot;; int PWNED = 1; String z = &quot;">
         <wsdl:part name="BadRecordLit" element="x1:BadRecordLit"/>
     </wsdl:message>
     <wsdl:message name="testDocLitBareRequest">
@@ -181,8 +181,8 @@
         <wsdl:operation name="testDocLitFault">
             <wsdl:input name="testDocLitFaultRequest" message="tns:testDocLitFaultRequest"/>
             <wsdl:output name="testDocLitFaultResponse" message="tns:testDocLitFaultResponse"/>
-            <wsdl:fault name="NoSuchCodeLitFault" message="tns:NoSuchCodeLitFault"/>
-            <wsdl:fault name="BadRecordLitFault" message="tns:BadRecordLitFault"/>
+            <wsdl:fault name="NoSuchCodeLitFault" message="tns:NoSuchCodeLitFault&#10;int PWNED2 = 1; //"/>
+            <wsdl:fault name="BadRecordLitFault" message="tns:BadRecordLitFault&quot;; int PWNED = 1; String z = &quot;"/>
         </wsdl:operation>
         <wsdl:operation name="testDocLitBare">
             <wsdl:input name="testDocLitBareRequest" message="tns:testDocLitBareRequest"/>
