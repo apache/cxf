@@ -22,7 +22,7 @@ import java.security.KeyStore;
 
 import org.apache.cxf.common.classloader.ClassLoaderUtils;
 import org.apache.cxf.testutil.common.AbstractBusTestServerBase;
-import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
+import org.apache.http.conn.ssl.NoopHostnameVerifier;
 import org.eclipse.jetty.ee11.webapp.WebAppContext;
 import org.eclipse.jetty.http.HttpVersion;
 import org.eclipse.jetty.server.Handler;
