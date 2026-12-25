@@ -18,6 +18,7 @@
  */
 package org.apache.cxf.rs.security.jose.jwk;
 
+import java.util.Locale;
 
 public enum KeyOperation {
     SIGN(JsonWebKey.KEY_OPER_SIGN),
@@ -37,7 +38,7 @@ public enum KeyOperation {
         if (oper == null) {
             return null;
         }
-        return valueOf(oper.toUpperCase());
+        return valueOf(oper.toUpperCase(Locale.ROOT));
     }
     public String toString() {
         return oper;
