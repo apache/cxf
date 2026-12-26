@@ -517,8 +517,12 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
             setContentTypeHeader(h);
             boolean addHeaders = MessageUtils.getContextualBoolean(outMessage, Headers.ADD_HEADERS_PROPERTY, false);
 
+            final boolean sendProxyAuth = usingProxy() && "http".equalsIgnoreCase(entity.getUri().getScheme());
             for (Map.Entry<String, List<String>> header : h.headerMap().entrySet()) {
                 if (HttpHeaderHelper.CONTENT_TYPE.equalsIgnoreCase(header.getKey())) {
+                    continue;
+                }
+                if (HttpHeaderHelper.PROXY_AUTHORIZATION.equalsIgnoreCase(header.getKey()) && !sendProxyAuth) {
                     continue;
                 }
                 if (addHeaders || HttpHeaderHelper.COOKIE.equalsIgnoreCase(header.getKey())) {
