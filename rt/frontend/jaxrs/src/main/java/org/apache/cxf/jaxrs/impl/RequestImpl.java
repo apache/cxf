@@ -21,6 +21,7 @@ package org.apache.cxf.jaxrs.impl;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -207,10 +208,12 @@ public class RequestImpl implements Request {
                 if ("*".equals(value)) {
                     return null;
                 }
-                EntityTag requestTag = EntityTag.valueOf(value);
-                // must be a strong comparison
-                if (!requestTag.isWeak() && !eTag.isWeak() && requestTag.equals(eTag)) {
-                    return null;
+                for (String tag : splitEntityTags(value)) {
+                    EntityTag requestTag = EntityTag.valueOf(tag);
+                    // must be a strong comparison
+                    if (!requestTag.isWeak() && !eTag.isWeak() && requestTag.equals(eTag)) {
+                        return null;
+                    }
                 }
             }
         } catch (IllegalArgumentException ex) {
@@ -232,9 +235,13 @@ public class RequestImpl implements Request {
             for (String value : ifNonMatch) {
                 boolean result = "*".equals(value);
                 if (!result) {
-                    EntityTag requestTag = EntityTag.valueOf(value);
-                    result = getOrHead ? requestTag.equals(eTag)
-                        : !requestTag.isWeak() && !eTag.isWeak() && requestTag.equals(eTag);
+                    for (String tag : splitEntityTags(value)) {
+                        // must be a weak comparison
+                        if (EntityTag.valueOf(tag).getValue().equals(eTag.getValue())) {
+                            result = true;
+                            break;
+                        }
+                    }
                 }
                 if (result) {
                     Response.Status status = getOrHead ? Response.Status.NOT_MODIFIED
@@ -246,6 +253,28 @@ public class RequestImpl implements Request {
             // ignore
         }
         return null;
+    }
+
+    // Splits on the commas between the entity tags, a quoted entity tag can contain commas too
+    private static List<String> splitEntityTags(String value) {
+        if (value == null) {
+            return Collections.emptyList();
+        }
+        List<String> tags = new ArrayList<>();
+        boolean quoted = false;
+        int start = 0;
+        for (int i = 0; i <= value.length(); i++) {
+            if (i == value.length() || value.charAt(i) == ',' && !quoted) {
+                String tag = value.substring(start, i).trim();
+                if (!tag.isEmpty()) {
+                    tags.add(tag);
+                }
+                start = i + 1;
+            } else if (value.charAt(i) == '"') {
+                quoted = !quoted;
+            }
+        }
+        return tags;
     }
 
     public ResponseBuilder evaluatePreconditions(Date lastModified) {
