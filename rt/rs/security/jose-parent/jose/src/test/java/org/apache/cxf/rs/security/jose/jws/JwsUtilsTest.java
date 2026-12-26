@@ -55,6 +55,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -87,6 +88,34 @@ public class JwsUtilsTest {
                                                                   headers);
         assertNotNull(jws);
         assertEquals("alice", headers.getKeyId());
+    }
+    @Test
+    public void testLoadSignatureProviderSingleEntryWithoutAlias() throws Exception {
+        KeyStore signers = loadSigners();
+        KeyStore single = KeyStore.getInstance("PKCS12");
+        single.load(null, null);
+        single.setKeyEntry("alice", signers.getKey("alice", "password".toCharArray()),
+                           "password".toCharArray(), signers.getCertificateChain("alice"));
+
+        Properties p = new Properties();
+        p.put(JoseConstants.RSSEC_KEY_STORE, single);
+        p.put(JoseConstants.RSSEC_KEY_PSWD, "password");
+        p.put(JoseConstants.RSSEC_SIGNATURE_ALGORITHM, "RS256");
+        p.put(JoseConstants.RSSEC_SIGNATURE_INCLUDE_CERT, "true");
+        JwsHeaders headers = new JwsHeaders();
+        assertNotNull(JwsUtils.loadSignatureProvider(createMessage(), p, headers));
+        assertEquals("alice", headers.getKeyId());
+        assertNotNull(headers.getX509Chain());
+    }
+    @Test
+    public void testLoadPrivateKeySeveralEntriesWithoutAlias() {
+        Properties p = new Properties();
+        p.put(JoseConstants.RSSEC_KEY_STORE_FILE,
+            "org/apache/cxf/rs/security/jose/jws/alice.jks");
+        p.put(JoseConstants.RSSEC_KEY_STORE_PSWD, "password");
+        p.put(JoseConstants.RSSEC_KEY_PSWD, "password");
+        assertThrows(SecurityException.class,
+            () -> KeyManagementUtils.loadPrivateKey(createMessage(), p, KeyOperation.SIGN));
     }
     @Test
     public void testLoadSignatureVerifierFromJKS() throws Exception {
@@ -275,10 +304,7 @@ public class JwsUtilsTest {
     }
 
     private static String signWithX509Headers(String signer, boolean thumbprint, boolean chain) throws Exception {
-        KeyStore signers = KeyStore.getInstance("PKCS12");
-        try (InputStream is = JwsUtilsTest.class.getResourceAsStream("signers.p12")) {
-            signers.load(is, "password".toCharArray());
-        }
+        KeyStore signers = loadSigners();
         X509Certificate[] certs = Arrays.copyOf(signers.getCertificateChain(signer),
             signers.getCertificateChain(signer).length, X509Certificate[].class);
 
@@ -295,6 +321,14 @@ public class JwsUtilsTest {
         JwsCompactProducer producer = new JwsCompactProducer(headers, "payload");
         return producer.signWith(JwsUtils.getPrivateKeySignatureProvider(
             (PrivateKey)signers.getKey(signer, "password".toCharArray()), SignatureAlgorithm.RS256));
+    }
+
+    private static KeyStore loadSigners() throws Exception {
+        KeyStore signers = KeyStore.getInstance("PKCS12");
+        try (InputStream is = JwsUtilsTest.class.getResourceAsStream("signers.p12")) {
+            signers.load(is, "password".toCharArray());
+        }
+        return signers;
     }
 
     private static boolean verifyWithLoadedVerifier(Properties props, String jws) {

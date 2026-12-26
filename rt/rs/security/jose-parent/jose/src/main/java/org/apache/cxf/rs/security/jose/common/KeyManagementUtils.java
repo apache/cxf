@@ -170,6 +170,15 @@ public final class KeyManagementUtils {
 
         String keyPswd = props.getProperty(JoseConstants.RSSEC_KEY_PSWD);
         String theAlias = alias != null ? alias : getKeyId(m, props, JoseConstants.RSSEC_KEY_STORE_ALIAS, keyOper);
+        if (theAlias == null) {
+            try {
+                if (keyStore.size() == 1) {
+                    theAlias = keyStore.aliases().nextElement();
+                }
+            } catch (KeyStoreException ex) {
+                throw new JoseException(ex);
+            }
+        }
         if (theAlias != null) {
             props.put(JoseConstants.RSSEC_KEY_STORE_ALIAS, theAlias);
         }
