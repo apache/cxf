@@ -29,11 +29,13 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.InternalServerErrorException;
@@ -63,6 +65,17 @@ import static org.mockito.Mockito.when;
 
 public class InjectionUtilsTest {
 
+
+    @Test
+    public void testEnumConversionUnderTurkishLocale() {
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            assertEquals(TimeUnit.MINUTES, InjectionUtils.convertStringToPrimitive("minutes", TimeUnit.class));
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
+    }
 
     @Test
     public void testHandleParameterWithXmlAdapterOnInterface() throws Exception {

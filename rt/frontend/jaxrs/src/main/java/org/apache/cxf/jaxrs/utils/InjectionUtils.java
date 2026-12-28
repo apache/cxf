@@ -47,6 +47,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
@@ -1536,14 +1537,14 @@ public final class InjectionUtils {
             return PrimitiveUtils.read(value, cls);
         } else if (cls.isEnum()) {
             if (m != null && !MessageUtils.getContextualBoolean(m, ENUM_CONVERSION_CASE_SENSITIVE, false)) {
-                obj = invokeValueOf(value.toUpperCase(), cls);
+                obj = invokeValueOf(value.toUpperCase(Locale.ROOT), cls);
             }
             if (obj == null) {
                 try {
                     obj = invokeValueOf(value, cls);
                 } catch (RuntimeException ex) {
                     if (m == null) {
-                        obj = invokeValueOf(value.toUpperCase(), cls);
+                        obj = invokeValueOf(value.toUpperCase(Locale.ROOT), cls);
                     } else {
                         throw ex;
                     }

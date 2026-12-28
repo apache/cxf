@@ -35,6 +35,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -427,9 +428,9 @@ public abstract class AbstractJAXBProvider<T> extends AbstractConfigurableProvid
         if (JAXB_DEFAULT_NAME.equals(name)) {
             name = clsName;
             if (name.length() > 1) {
-                name = name.substring(0, 1).toLowerCase() + name.substring(1);
+                name = name.substring(0, 1).toLowerCase(Locale.ROOT) + name.substring(1);
             } else {
-                name = name.toLowerCase();
+                name = name.toLowerCase(Locale.ROOT);
             }
         }
         if (pluralName) {

@@ -46,6 +46,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -985,7 +986,7 @@ public class WadlGenerator implements ContainerRequestFilter {
         }
         sb.append("<param name=\"").append(paramName).append("\" ");
         String style = ParameterType.PATH == pType ? "template" : isForm
-            ? "query" : ParameterType.REQUEST_BODY == pType ? "plain" : pType.toString().toLowerCase();
+            ? "query" : ParameterType.REQUEST_BODY == pType ? "plain" : pType.toString().toLowerCase(Locale.ROOT);
         sb.append("style=\"").append(style).append('"');
         if (pm.getDefaultValue() != null) {
             sb.append(" default=\"").append(xmlEncodeIfNeeded(pm.getDefaultValue()))
@@ -2165,8 +2166,8 @@ public class WadlGenerator implements ContainerRequestFilter {
                 String elementName = null;
                 if (entry.getValue().contains(name)) {
                     elementName = name;
-                } else if (entry.getValue().contains(name.toLowerCase())) {
-                    elementName = name.toLowerCase();
+                } else if (entry.getValue().contains(name.toLowerCase(Locale.ROOT))) {
+                    elementName = name.toLowerCase(Locale.ROOT);
                 }
                 if (elementName != null) {
                     return getQNameFromParts(elementName, entry.getKey(), type, clsMap);

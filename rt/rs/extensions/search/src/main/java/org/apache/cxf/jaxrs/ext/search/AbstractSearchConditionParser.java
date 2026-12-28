@@ -39,6 +39,7 @@ import java.time.temporal.Temporal;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -118,7 +119,7 @@ public abstract class AbstractSearchConditionParser<T> implements SearchConditio
     protected String getSetter(String setter) {
         int index = getDotIndex(setter);
         if (index != -1) {
-            return setter.substring(0, index).toLowerCase();
+            return setter.substring(0, index).toLowerCase(Locale.ROOT);
         }
         return setter;
     }

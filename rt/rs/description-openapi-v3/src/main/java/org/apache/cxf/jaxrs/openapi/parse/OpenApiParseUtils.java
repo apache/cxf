@@ -26,6 +26,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -134,7 +135,7 @@ public final class OpenApiParseUtils {
             for (Map.Entry<String, Object> operEntry : operations.entrySet()) {
 
                 UserOperation userOp = new UserOperation();
-                userOp.setVerb(operEntry.getKey().toUpperCase());
+                userOp.setVerb(operEntry.getKey().toUpperCase(Locale.ROOT));
 
                 Map<String, Object> oper = CastUtils.cast((Map<?, ?>)operEntry.getValue());
                 

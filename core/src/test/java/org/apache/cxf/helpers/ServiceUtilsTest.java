@@ -20,6 +20,8 @@
 
 package org.apache.cxf.helpers;
 
+import java.util.Locale;
+
 import org.apache.cxf.annotations.SchemaValidation.SchemaValidationType;
 import org.apache.cxf.common.util.StringUtils;
 import org.apache.cxf.message.Message;
@@ -160,6 +162,17 @@ public class ServiceUtilsTest {
 
             setupSchemaValidationValue(StringUtils.capitalize(type.name()), false);
             assertEquals(type, ServiceUtils.getSchemaValidationType(msg));
+        }
+    }
+
+    @Test
+    public void testSchemaValidationTypeUnderTurkishLocale() {
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            assertEquals(SchemaValidationType.IN, ServiceUtils.getSchemaValidationType("in"));
+        } finally {
+            Locale.setDefault(defaultLocale);
         }
     }
 
