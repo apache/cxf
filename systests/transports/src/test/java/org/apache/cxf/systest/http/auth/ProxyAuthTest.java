@@ -20,6 +20,7 @@
 package org.apache.cxf.systest.http.auth;
 
 
+import java.net.HttpURLConnection;
 import java.net.URL;
 
 import javax.xml.namespace.QName;
@@ -36,6 +37,7 @@ import org.apache.cxf.phase.AbstractPhaseInterceptor;
 import org.apache.cxf.phase.Phase;
 import org.apache.cxf.testutil.common.AbstractBusClientServerTestBase;
 import org.apache.cxf.transport.http.HTTPConduit;
+import org.apache.cxf.transport.http.Headers;
 import org.apache.cxf.transport.http.asyncclient.AsyncHTTPConduit;
 import org.apache.cxf.transport.http.asyncclient.CXFHttpRequest;
 import org.apache.cxf.transport.https.InsecureTrustManager;
@@ -209,10 +211,21 @@ public class ProxyAuthTest extends AbstractBusClientServerTestBase {
             .getOutInterceptors()
             .add(new AbstractPhaseInterceptor<Message>(Phase.POST_LOGICAL_ENDING) {
                 public void handleMessage(Message message) throws Fault {
-                    if (async && https) {
+                    if (https) {
                         final CXFHttpRequest entity = message.get(CXFHttpRequest.class);
                         if (entity != null && entity.containsHeader("Proxy-Authorization")) {
                             throw new RuntimeException("Should not have Proxy-Authorization");
+                        } else if (entity == null) {
+                            final HttpURLConnection connection = 
+                                (HttpURLConnection) message.get(Headers.KEY_HTTP_CONNECTION);
+                            if (connection != null) {
+                                connection.disconnect();
+                                // This check will pass most of the time even if the header is present, 
+                                // since HttpURLConnection filters out authorization headers.
+                                if (connection.getRequestProperty("Proxy-Authorization") != null) {
+                                    throw new RuntimeException("Should not have Proxy-Authorization");
+                                }
+                            }
                         }
                     }
                 }
