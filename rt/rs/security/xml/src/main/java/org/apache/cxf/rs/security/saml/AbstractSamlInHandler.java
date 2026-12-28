@@ -152,6 +152,7 @@ public abstract class AbstractSamlInHandler implements ContainerRequestFilter {
                     enableRevocation = Boolean.parseBoolean(enableRevocationStr);
                 }
                 data.setEnableRevocation(enableRevocation);
+                data.setSubjectCertConstraints(SecurityUtils.getSubjectCertConstraints(message));
 
                 Signature sig = assertion.getSignature();
                 WSDocInfo docInfo = new WSDocInfo(sig.getDOM().getOwnerDocument());
