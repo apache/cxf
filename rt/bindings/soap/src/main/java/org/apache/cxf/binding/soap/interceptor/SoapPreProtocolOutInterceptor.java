@@ -149,11 +149,39 @@ public class SoapPreProtocolOutInterceptor extends AbstractSoapInterceptor {
             }
         }
 
-        if (!action.startsWith("\"")) {
-            action = '"' + action + '"';
-        }
+        return quoteAction(action);
+    }
 
-        return action;
+    /**
+     * The action is sent as a quoted string, in the SOAPAction header (SOAP 1.1) or in the
+     * action parameter of the content type (SOAP 1.2). A value that already is a well formed
+     * quoted string is used as it is, anything else is quoted with its backslashes and quotes
+     * escaped, so that it cannot end the quoted string early.
+     */
+    static String quoteAction(String action) {
+        if (isQuotedString(action)) {
+            return action;
+        }
+        return '"' + action.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+    }
+
+    private static boolean isQuotedString(String s) {
+        int last = s.length() - 1;
+        if (last < 1 || s.charAt(0) != '"' || s.charAt(last) != '"') {
+            return false;
+        }
+        for (int i = 1; i < last; i++) {
+            char c = s.charAt(i);
+            if (c == '\\') {
+                // the escaped character must not be the closing quote
+                if (++i == last) {
+                    return false;
+                }
+            } else if (c == '"') {
+                return false;
+            }
+        }
+        return true;
     }
 
 }
