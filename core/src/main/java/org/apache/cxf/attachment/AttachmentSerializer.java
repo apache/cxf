@@ -185,8 +185,10 @@ public class AttachmentSerializer {
         out.write(writer.getBuffer().toString().getBytes(encoding));
     }
 
+    // The parameters are written into a quoted-string (RFC 822), where both a quote and
+    // a backslash must be escaped; an unescaped backslash would escape the quote after it.
     private static String escapeQuotes(String s) {
-        return s.indexOf('"') != 0 ? s.replace("\"", "\\\"") : s;
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     public void setContentTransferEncoding(String cte) {

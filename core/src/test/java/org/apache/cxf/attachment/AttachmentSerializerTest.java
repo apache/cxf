@@ -31,6 +31,7 @@ import java.util.Properties;
 import javax.activation.DataHandler;
 import javax.activation.DataSource;
 import javax.mail.Session;
+import javax.mail.internet.ContentType;
 import javax.mail.internet.MimeBodyPart;
 import javax.mail.internet.MimeMessage;
 import javax.mail.internet.MimeMultipart;
@@ -45,6 +46,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class AttachmentSerializerTest {
@@ -57,6 +59,28 @@ public class AttachmentSerializerTest {
     @Test
     public void testMessageWriteXopOn2() throws Exception {
         doTestMessageWrite(true, "application/soap+xml; action=\"urn:foo\"");
+    }
+
+    @Test
+    public void testMessageWriteXopOnActionWithBackslash() throws Exception {
+        doTestMessageWrite(true, "application/soap+xml; action=\"urn:a\\\\b\"");
+    }
+
+    @Test
+    public void testStartInfoCannotBeTerminatedByAction() throws Exception {
+        // the SOAP action (e.g. from a WSDL) ends in a backslash, which must not escape
+        // the quote that closes the start-info parameter
+        String soapCt = "application/soap+xml; action=\"urn:a\\\"; injected=yes; y=\"";
+        MessageImpl msg = new MessageImpl();
+        msg.setAttachments(new ArrayList<>());
+        msg.put(Message.CONTENT_TYPE, soapCt);
+        msg.setContent(OutputStream.class, new ByteArrayOutputStream());
+
+        new AttachmentSerializer(msg).writeProlog();
+
+        ContentType ct = new ContentType((String) msg.get(Message.CONTENT_TYPE));
+        assertEquals(soapCt, ct.getParameter("start-info"));
+        assertNull(ct.getParameter("injected"));
     }
 
     @Test
@@ -324,7 +348,7 @@ public class AttachmentSerializerTest {
     }
 
     private static String escapeQuotes(String s) {
-        return s.indexOf('"') != 0 ? s.replace("\"", "\\\"") : s;
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
 }
