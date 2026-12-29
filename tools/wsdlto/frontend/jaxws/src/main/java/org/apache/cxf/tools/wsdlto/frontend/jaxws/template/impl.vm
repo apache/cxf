@@ -102,7 +102,7 @@ public class ${implName} implements $intf.Name {
         }
 #if ($method.Exceptions.size() > 0)
 #foreach($exception in $method.Exceptions)
-        //throw new ${exception.ClassName}("${exception.Name}...");
+        //throw new ${exception.ClassName}("$esc.literal($exception.Name)...");
 #end
 #end
 #end
