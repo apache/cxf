@@ -137,6 +137,23 @@
             <scope>test</scope>
         </dependency>
 
+        <!--
+            The TCK SSE tests (HttpSseServer, MyEventSourceServlet) need jetty-servlet and jetty-servlets.
+            They come transitively from wiremock, whose Jetty jars are all excluded above.
+        -->
+        <dependency>
+            <groupId>org.eclipse.jetty</groupId>
+            <artifactId>jetty-servlet</artifactId>
+            <version>${cxf.jetty.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.jetty</groupId>
+            <artifactId>jetty-servlets</artifactId>
+            <version>${cxf.jetty.version}</version>
+            <scope>test</scope>
+        </dependency>
+
         <dependency>
             <groupId>jakarta.json.bind</groupId>
             <artifactId>jakarta.json.bind-api</artifactId>
