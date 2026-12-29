@@ -206,8 +206,8 @@ public class SecurityConstants {
      * A String of regular expressions (separated by the value specified for CERT_CONSTRAINTS_SEPARATOR)
      * which will be applied to the subject DN of the certificate used for signature validation, after trust
      * verification of the certificate chain associated with the certificate. It is applied by the WS-Security
-     * (DOM + streaming) interceptors, by the SamlTokenInterceptor, and by the JAX-RS XML Signature and SAML
-     * handlers.
+     * (DOM + streaming) interceptors, by the SamlTokenInterceptor, by the JAX-RS XML Signature and SAML
+     * handlers, and by the OAuth 2.0 SAML bearer grant handler.
      */
     public static final String SUBJECT_CERT_CONSTRAINTS = "security.subject.cert.constraints";
 
