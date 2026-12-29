@@ -151,7 +151,7 @@ public class LoggingOutInterceptor extends AbstractLoggingInterceptor {
             }
 
             String payload = shouldLogContent(event) ? getPayload(event, w2) : CONTENT_SUPPRESSED;
-            String maskedContent = maskSensitiveElements(message, payload);
+            String maskedContent = maskSensitiveElements(message, payload, event.isTruncated());
             if (!logBinary) {
                 maskedContent = stripBinaryParts(event, maskedContent);
             }
@@ -174,7 +174,8 @@ public class LoggingOutInterceptor extends AbstractLoggingInterceptor {
                 event.setTruncated(true);
             } else {
                 builder.append(buffer);
-                event.setTruncated(false);
+                // nothing is added to the buffer after the limit
+                event.setTruncated(count > lim);
             }
         }
     }
@@ -221,13 +222,12 @@ public class LoggingOutInterceptor extends AbstractLoggingInterceptor {
                 String encoding = (String) message.get(Message.ENCODING);
                 StringBuilder payload = new StringBuilder();
                 writePayload(payload, cos, encoding, event.getContentType());
-                String maskedContent = maskSensitiveElements(message, payload.toString());
+                event.setTruncated(cos.size() > limit && limit != -1);
+                String maskedContent = maskSensitiveElements(message, payload.toString(), event.isTruncated());
                 if (!logBinary) {
                     maskedContent = stripBinaryParts(event, maskedContent);
                 }
                 event.setPayload(transform(message, maskedContent));
-                boolean isTruncated = cos.size() > limit && limit != -1;
-                event.setTruncated(isTruncated);
             } catch (Exception ex) {
                 // ignore
             }

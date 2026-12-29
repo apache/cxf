@@ -163,6 +163,11 @@ public abstract class AbstractLoggingInterceptor extends AbstractPhaseIntercepto
     protected String maskSensitiveElements(final Message message, String originalLogString) {
         return maskSensitiveHelper.maskSensitiveElements(message, originalLogString);
     }
+
+    protected String maskSensitiveElements(final Message message, String originalLogString, boolean truncated) {
+        return maskSensitiveElements(message,
+            truncated ? maskSensitiveHelper.maskTruncatedValue(message, originalLogString) : originalLogString);
+    }
     
     protected String stripBinaryParts(LogEvent event, String originalLogString) {
         try {
