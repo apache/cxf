@@ -519,25 +519,18 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
 
             final boolean sendProxyAuth = usingProxy() && "http".equalsIgnoreCase(entity.getUri().getScheme());
             for (Map.Entry<String, List<String>> header : h.headerMap().entrySet()) {
-                if (HttpHeaderHelper.CONTENT_TYPE.equalsIgnoreCase(header.getKey())) {
+                if (HttpHeaderHelper.CONTENT_TYPE.equalsIgnoreCase(header.getKey())
+                    || HttpHeaderHelper.CONTENT_LENGTH.equalsIgnoreCase(header.getKey())) {
                     continue;
                 }
                 if (HttpHeaderHelper.PROXY_AUTHORIZATION.equalsIgnoreCase(header.getKey()) && !sendProxyAuth) {
                     continue;
                 }
                 if (addHeaders || HttpHeaderHelper.COOKIE.equalsIgnoreCase(header.getKey())) {
-                    for (String s : header.getValue()) {
-                        entity.getRequest().headers().add(HttpHeaderHelper.COOKIE, s);
-                    }
-                } else if (!"Content-Length".equalsIgnoreCase(header.getKey())) {
-                    StringBuilder b = new StringBuilder();
-                    for (int i = 0; i < header.getValue().size(); i++) {
-                        b.append(header.getValue().get(i));
-                        if (i + 1 < header.getValue().size()) {
-                            b.append(',');
-                        }
-                    }
-                    entity.getRequest().headers().set(header.getKey(), b.toString());
+                    // one header per value, they replace the default header (Host, Connection) if any
+                    entity.getRequest().headers().set(header.getKey(), header.getValue());
+                } else {
+                    entity.getRequest().headers().set(header.getKey(), String.join(",", header.getValue()));
                 }
                 if (!entity.getRequest().headers().contains("User-Agent")) {
                     entity.getRequest().headers().set("User-Agent", Version.getCompleteVersionString());
@@ -563,7 +556,7 @@ public class NettyHttpConduit extends HttpClientHTTPConduit implements BusLifeCy
         @Override
         protected void setFixedLengthStreamingMode(int i) {
             // Here we can set the Content-Length
-            entity.getRequest().headers().set("Content-Length", i);
+            entity.getRequest().headers().set(HttpHeaderHelper.CONTENT_LENGTH, i);
             // TODO we need to deal with the Chunked information ourself
             //entity.getRequest().setChunked(false);
         }
