@@ -203,6 +203,8 @@ public class Saml2BearerGrantHandler extends AbstractGrantHandler {
                     enableRevocation = Boolean.parseBoolean(enableRevocationStr);
                 }
                 data.setEnableRevocation(enableRevocation);
+                data.setSubjectCertConstraints(
+                    org.apache.cxf.rt.security.utils.SecurityUtils.getSubjectCertConstraints(message));
 
                 Signature sig = assertion.getSignature();
                 WSDocInfo docInfo = new WSDocInfo(sig.getDOM().getOwnerDocument());
