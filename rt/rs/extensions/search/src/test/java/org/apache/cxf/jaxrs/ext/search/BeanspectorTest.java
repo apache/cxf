@@ -21,7 +21,10 @@ package org.apache.cxf.jaxrs.ext.search;
 import java.io.Serializable;
 import java.lang.reflect.Method;
 import java.util.Date;
+import java.util.Locale;
 import java.util.Set;
+
+import org.apache.cxf.jaxrs.ext.search.fiql.FiqlParser;
 
 import org.junit.Ignore;
 import org.junit.Test;
@@ -47,6 +50,19 @@ public class BeanspectorTest {
         assertTrue(setters.contains("fluent"));
     }
     
+    @Test
+    public void testPropertyNameUnderTurkishLocale() throws SearchParseException {
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            ItemBean bean = new ItemBean();
+            bean.setItemId("1");
+            assertTrue(new FiqlParser<>(ItemBean.class).parse("itemId==1").isMet(bean));
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
+    }
+
     @Test
     public void testOverriddenBeans1() throws SearchParseException {
         Beanspector<OverriddenBean> bean = new Beanspector<OverriddenBean>(new OverriddenBean());
@@ -92,6 +108,18 @@ public class BeanspectorTest {
         public void setFoo(String val) {
         }
     }
+    public static class ItemBean {
+        private String itemId;
+
+        public String getItemId() {
+            return itemId;
+        }
+
+        public void setItemId(String itemId) {
+            this.itemId = itemId;
+        }
+    }
+
     @Ignore
     static class SimpleBean {
 

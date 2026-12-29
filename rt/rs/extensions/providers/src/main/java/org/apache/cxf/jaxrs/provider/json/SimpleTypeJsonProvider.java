@@ -24,6 +24,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
+import java.util.Locale;
 
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.Produces;
@@ -76,7 +77,7 @@ public class SimpleTypeJsonProvider<T> extends AbstractConfigurableProvider
                 JAXRSUtils.getCurrentMessage().put(ProviderFactory.ACTIVE_JAXRS_PROVIDER_KEY, null);
             }
         } else {
-            os.write(StringUtils.toBytesASCII("{\"" + type.getSimpleName().toLowerCase() + "\":"));
+            os.write(StringUtils.toBytesASCII("{\"" + type.getSimpleName().toLowerCase(Locale.ROOT) + "\":"));
             writeQuote(os, type);
             primitiveHelper.writeTo(t, type, genericType, annotations, mediaType, headers, os);
             writeQuote(os, type);

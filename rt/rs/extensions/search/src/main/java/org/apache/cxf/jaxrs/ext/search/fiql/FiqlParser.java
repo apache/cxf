@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -435,7 +436,7 @@ public class FiqlParser<T> extends AbstractSearchConditionParser<T> {
             if (isPrimitive(cond)) {
                 return new SimpleSearchCondition<>(ct, cond);
             }
-            String templateNameLCase = templateName.toLowerCase();
+            String templateNameLCase = templateName.toLowerCase(Locale.ROOT);
             return new SimpleSearchCondition<>(Collections.singletonMap(templateNameLCase, ct),
                                                 Collections.singletonMap(templateNameLCase, name),
                                                 Collections.singletonMap(templateNameLCase, tvalue.getTypeInfo()),

@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -158,7 +159,7 @@ public class SimpleSearchCondition<T> implements SearchCondition<T> {
 
         for (String getter : keySet) {
             ConditionType ct = getters2operators == null ? sharedType
-                : getters2operators.get(getter.toLowerCase());
+                : getters2operators.get(getter.toLowerCase(Locale.ROOT));
             if (ct == null) {
                 continue;
             }

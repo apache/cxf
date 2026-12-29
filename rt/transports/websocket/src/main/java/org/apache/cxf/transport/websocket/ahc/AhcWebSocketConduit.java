@@ -27,6 +27,7 @@ import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -113,7 +114,7 @@ public class AhcWebSocketConduit extends URLConnectionHTTPConduit {
                 if (ap.getAuthorizationType() == null) {
                     rb.setScheme(AuthScheme.BASIC);
                 } else {
-                    rb.setScheme(AuthScheme.valueOf(ap.getAuthorizationType().toUpperCase()));
+                    rb.setScheme(AuthScheme.valueOf(ap.getAuthorizationType().toUpperCase(Locale.ROOT)));
                 }
                 rb.setUsePreemptiveAuth(true);
                 builder.setRealm(rb.build());
