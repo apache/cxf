@@ -247,4 +247,36 @@ public class NewCookieHeaderProviderTest {
         assertEquals(NewCookie.SameSite.NONE, c.getSameSite());
     }
 
+    @Test
+    public void testToStringDropsQuoteAndSemicolonInValue() {
+        NewCookie c = new NewCookie.Builder("foo").value("bar\"; Domain=attacker.example; x=\"").build();
+        assertEquals("foo=\"bar Domain=attacker.example x=\";Version=1", c.toString());
+    }
+
+    @Test
+    public void testToStringDropsSemicolonInQuotedValue() {
+        NewCookie c = new NewCookie.Builder("foo").value("\"; Domain=attacker.example; x=\"").build();
+        assertEquals("foo=\" Domain=attacker.example x=\";Version=1", c.toString());
+    }
+
+    @Test
+    public void testToStringDropsLineBreaksInValue() {
+        NewCookie c = new NewCookie.Builder("foo").value("bar\r\nSet-Cookie: evil=1").build();
+        assertEquals("foo=\"barSet-Cookie: evil=1\";Version=1", c.toString());
+    }
+
+    @Test
+    public void testToStringDropsSemicolonInAttributes() {
+        NewCookie c = new NewCookie.Builder("foo").value("bar")
+            .comment("c;Max-Age=0").domain("d;Secure").path("/p;HttpOnly").build();
+        assertEquals("foo=bar;Comment=\"cMax-Age=0\";Domain=dSecure;Path=/pHttpOnly;Version=1",
+                     c.toString());
+    }
+
+    @Test
+    public void testToStringDropsSemicolonInName() {
+        NewCookie c = new NewCookie.Builder("foo;Domain=attacker.example").value("bar").build();
+        assertEquals("fooDomain=attacker.example=bar;Version=1", c.toString());
+    }
+
 }

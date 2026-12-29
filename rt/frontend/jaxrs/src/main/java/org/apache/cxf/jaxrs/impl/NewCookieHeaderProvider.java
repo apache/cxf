@@ -127,7 +127,7 @@ public class NewCookieHeaderProvider implements HeaderDelegate<NewCookie> {
         }
 
         StringBuilder sb = new StringBuilder();
-        sb.append(value.getName()).append('=').append(maybeQuoteAll(value.getValue()));
+        sb.append(removeIllegalChars(value.getName())).append('=').append(maybeQuoteAll(value.getValue()));
         if (value.getComment() != null) {
             sb.append(';').append(COMMENT).append('=').append(maybeQuoteAll(value.getComment()));
         }
@@ -179,16 +179,52 @@ public class NewCookieHeaderProvider implements HeaderDelegate<NewCookie> {
      * @return String
      */
     static String maybeQuote(String tSpecials, String value) {
-        if (needsQuote(tSpecials, value)) {
+        String theValue = removeIllegalChars(value);
+        if (needsQuote(tSpecials, theValue)) {
             StringBuilder buff = new StringBuilder();
             buff.append('"');
-            if (value != null) {
-                buff.append(value);
+            if (theValue != null) {
+                buff.append(theValue);
             }
             buff.append('"');
             return buff.toString();
         }
-        return value;
+        return theValue;
+    }
+
+    /**
+     * Removes the characters a cookie name, value or attribute can not carry. The RFC 6265
+     * cookie-octet excludes a double quote, a semicolon, a backslash and the control characters,
+     * and the quoted form it allows has no escape sequence, so one of them in a value ends the
+     * value and makes the rest of it further Set-Cookie attributes or another cookie. A pair of
+     * quotes already wrapping the value is kept, as that is the quoted form.
+     */
+    static String removeIllegalChars(String value) {
+        if (value == null) {
+            return null;
+        }
+        final int len = value.length();
+        boolean quoted = len > 1 && '"' == value.charAt(0) && '"' == value.charAt(len - 1);
+        int start = quoted ? 1 : 0;
+        int end = quoted ? len - 1 : len;
+        StringBuilder sb = null;
+        for (int i = start; i < end; i++) {
+            char c = value.charAt(i);
+            if ('"' == c || ';' == c || '\\' == c || c < 0x20 || c == 0x7f) {
+                if (sb == null) {
+                    sb = new StringBuilder(len).append(value, 0, i);
+                }
+            } else if (sb != null) {
+                sb.append(c);
+            }
+        }
+        if (sb == null) {
+            return value;
+        }
+        if (quoted) {
+            sb.append('"');
+        }
+        return sb.toString();
     }
     static String maybeQuoteAll(String value) {
         return maybeQuote(TSPECIALS_ALL, value);

@@ -73,7 +73,8 @@ public class CookieHeaderProvider implements HeaderDelegate<Cookie> {
         if (c.getVersion() != 0) {
             sb.append(VERSION).append('=').append(c.getVersion()).append(';');
         }
-        sb.append(c.getName()).append('=').append(NewCookieHeaderProvider.maybeQuoteAll(c.getValue()));
+        sb.append(NewCookieHeaderProvider.removeIllegalChars(c.getName()))
+            .append('=').append(NewCookieHeaderProvider.maybeQuoteAll(c.getValue()));
         if (c.getPath() != null) {
             sb.append(';').append(PATH).append('=').append(NewCookieHeaderProvider.maybeQuotePath(c.getPath()));
         }

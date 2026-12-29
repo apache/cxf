@@ -85,4 +85,10 @@ public class CookieHeaderProviderTest {
         Cookie.valueOf(null);
     }
 
+    @Test
+    public void testToStringDropsSemicolonInValue() {
+        Cookie c = new Cookie.Builder("foo").value("bar; smuggled=1").build();
+        assertEquals("$Version=1;foo=\"bar smuggled=1\"", c.toString());
+    }
+
 }
