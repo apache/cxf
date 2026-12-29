@@ -121,6 +121,7 @@ import org.apache.cxf.tools.common.ToolException;
 import org.apache.cxf.tools.common.model.DefaultValueWriter;
 import org.apache.cxf.tools.util.ClassCollector;
 import org.apache.cxf.tools.util.JAXBUtils;
+import org.apache.cxf.tools.util.JavaSourceEscaper;
 import org.apache.cxf.tools.util.OutputStreamCreator;
 import org.apache.cxf.tools.wsdlto.core.DataBindingProfile;
 import org.apache.cxf.tools.wsdlto.core.DefaultValueProvider;
@@ -1346,18 +1347,19 @@ public class JAXBDataBinding implements DataBindingProfile {
                 writer.append("(char)").append(Character.toString(defaultValues.getCharValue(path)));
             } else if ("java.lang.String".equals(name)) {
                 writer.append("\"")
-                    .append(defaultValues.getStringValue(path))
+                    .append(JavaSourceEscaper.escapeStringLiteral(defaultValues.getStringValue(path)))
                     .append("\"");
             } else if ("javax.xml.namespace.QName".equals(name)) {
                 QName qn = defaultValues.getQNameValue(path);
                 writer.append("new javax.xml.namespace.QName(\"")
-                      .append(qn.getNamespaceURI())
+                      .append(JavaSourceEscaper.escapeStringLiteral(qn.getNamespaceURI()))
                       .append("\", \"")
-                      .append(qn.getLocalPart())
+                      .append(JavaSourceEscaper.escapeStringLiteral(qn.getLocalPart()))
                       .append("\")");
             } else if ("java.net.URI".equals(name)) {
+                String uri = defaultValues.getURIValue(path).toASCIIString();
                 writer.append("new java.net.URI(\"")
-                      .append(defaultValues.getURIValue(path).toASCIIString())
+                      .append(JavaSourceEscaper.escapeStringLiteral(uri))
                       .append("\")");
             } else if ("java.math.BigInteger".equals(name)) {
                 writer.append("new java.math.BigInteger(\"")

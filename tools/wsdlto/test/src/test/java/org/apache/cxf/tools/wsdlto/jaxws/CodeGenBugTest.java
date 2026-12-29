@@ -520,6 +520,12 @@ public class CodeGenBugTest extends AbstractCodeGenTest {
             + payload + "\", name = \"Greeter\")"));
         assertTrue(all.contains("@WebMethod(action = \"urn:\\\\u0022) int PWNED(); @Deprecated(\\\\u0022\")"));
         assertTrue(all.contains("@Action(input = \"urn:" + payload + "\")"));
+        // fault message names, in the sample client and in a comment of the sample implementation
+        assertTrue(all.contains("System.out.println(\"Expected exception: BadRecordLitFault" + payload
+            + " has occurred.\");"));
+        assertTrue(all.contains("(\"NoSuchCodeLitFault\\nint PWNED2 = 1; //...\");"));
+        // a line terminator from the WSDL must not end the comment it is written into
+        assertFalse(Pattern.compile("^\\s*int PWNED2", Pattern.MULTILINE).matcher(all).find());
         // no quote from the WSDL is left unescaped anywhere
         assertFalse(Pattern.compile("[^\\\\]\"; int PWNED").matcher(all).find());
     }
