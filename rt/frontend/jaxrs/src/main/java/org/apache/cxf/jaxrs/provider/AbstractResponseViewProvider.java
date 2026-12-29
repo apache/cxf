@@ -21,6 +21,7 @@ package org.apache.cxf.jaxrs.provider;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Level;
 
@@ -195,7 +196,7 @@ public abstract class AbstractResponseViewProvider extends AbstractConfigurableP
             }
         }
 
-        return resourceClass.getSimpleName().toLowerCase();
+        return resourceClass.getSimpleName().toLowerCase(Locale.ROOT);
     }
     
     protected String getResourcePath(Class<?> cls, Object o) {

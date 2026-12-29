@@ -19,6 +19,7 @@
 
 package org.apache.cxf.helpers;
 
+import java.util.Locale;
 import java.util.StringTokenizer;
 
 import org.apache.cxf.annotations.SchemaValidation.SchemaValidationType;
@@ -142,7 +143,7 @@ public final class ServiceUtils {
         if (obj instanceof SchemaValidationType) {
             return (SchemaValidationType)obj;
         } else if (obj != null) {
-            String value = obj.toString().toUpperCase(); // handle boolean values as well
+            String value = obj.toString().toUpperCase(Locale.ROOT); // handle boolean values as well
             if ("TRUE".equals(value)) {
                 return SchemaValidationType.BOTH;
             } else if ("FALSE".equals(value)) {

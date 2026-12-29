@@ -23,6 +23,7 @@ import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 
 import org.apache.cxf.common.util.StringUtils;
 import org.apache.cxf.jaxrs.utils.InjectionUtils;
@@ -118,7 +119,7 @@ public class PrimitiveSearchCondition<T> implements SearchCondition<T> {
         Object value;
         try {
             if (beanspector != null) {
-                value = beanspector.swap(pojo).getValue(thePropertyName.toLowerCase());
+                value = beanspector.swap(pojo).getValue(thePropertyName.toLowerCase(Locale.ROOT));
             } else {
                 value = ((SearchBean)pojo).get(getter);
             }

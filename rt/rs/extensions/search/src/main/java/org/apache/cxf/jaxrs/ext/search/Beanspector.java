@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -132,7 +133,7 @@ public class Beanspector<T> {
     }
 
     public TypeInfo getAccessorTypeInfo(String getterOrSetterName) throws Exception {
-        Method m = getters.get(getterOrSetterName.toLowerCase());
+        Method m = getters.get(getterOrSetterName.toLowerCase(Locale.ROOT));
         if (m == null) {
             m = setters.get(getterOrSetterName);
         }
@@ -208,7 +209,7 @@ public class Beanspector<T> {
     }
 
     public Beanspector<T> setValue(String setterName, Object value) throws Throwable {
-        Method m = setters.get(setterName.toLowerCase());
+        Method m = setters.get(setterName.toLowerCase(Locale.ROOT));
         if (m == null) {
             String msg = String.format("Setter '%s' not found, " + "known setters are: %s", setterName,
                                        setters.keySet());
@@ -281,7 +282,7 @@ public class Beanspector<T> {
 
     private String getPropertyName(Method m) {
         // at this point the method is either getter or setter
-        String result = m.getName().toLowerCase();
+        String result = m.getName().toLowerCase(Locale.ROOT);
 
         if (result.startsWith("is")) {
             result = result.substring(2, result.length());
