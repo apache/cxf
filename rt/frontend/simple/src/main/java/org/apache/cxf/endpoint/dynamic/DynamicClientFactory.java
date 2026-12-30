@@ -632,11 +632,11 @@ public class DynamicClientFactory {
     }
 
     private static void neutralizeCommentUnicodeEscapes(File srcFile) throws IOException {
-        // ISO-8859-1 maps every byte to one char, so any non-ASCII content is written back unchanged
-        String src = new String(Files.readAllBytes(srcFile.toPath()), StandardCharsets.ISO_8859_1);
+        // the sources are written as UTF-8 (JAXBUtils.createFileCodeWriter)
+        String src = new String(Files.readAllBytes(srcFile.toPath()), StandardCharsets.UTF_8);
         String result = neutralizeCommentUnicodeEscapes(src);
         if (!result.equals(src)) {
-            Files.write(srcFile.toPath(), result.getBytes(StandardCharsets.ISO_8859_1));
+            Files.write(srcFile.toPath(), result.getBytes(StandardCharsets.UTF_8));
         }
     }
 
@@ -645,8 +645,9 @@ public class DynamicClientFactory {
      * taken from the WSDL and its schemas. The compiler translates backslash-u unicode
      * escapes before it recognizes comments, so an escaped comment terminator in that text
      * would close the comment and turn the rest of it into code. Nobody reads these sources,
-     * so every backslash-u sequence inside a comment is broken up. Unicode escapes in string
-     * and character literals, which XJC writes for non-ASCII characters, are left alone.
+     * so every backslash-u sequence inside a comment (block, javadoc, line or markdown
+     * comment) is broken up. Unicode escapes in string and character literals and in text
+     * blocks are left alone: XJC writes them for non-ASCII characters in string literals.
      */
     static String neutralizeCommentUnicodeEscapes(String src) {
         final int code = 0;
@@ -654,6 +655,7 @@ public class DynamicClientFactory {
         final int blockComment = 2;
         final int stringLiteral = 3;
         final int charLiteral = 4;
+        final int textBlock = 5;
         int state = code;
         StringBuilder sb = new StringBuilder(src.length());
         int len = src.length();
@@ -673,13 +675,20 @@ public class DynamicClientFactory {
                     state = code;
                     continue;
                 }
-            } else if (state == stringLiteral || state == charLiteral) {
+            } else if (state == stringLiteral || state == charLiteral || state == textBlock) {
                 if (c == '\\' && i + 1 < len) {
                     sb.append(c).append(next);
                     i++;
                     continue;
                 }
-                if (c == (state == stringLiteral ? '"' : '\'') || c == '\n' || c == '\r') {
+                if (state == textBlock) {
+                    if (src.startsWith("\"\"\"", i)) {
+                        sb.append("\"\"\"");
+                        i += 2;
+                        state = code;
+                        continue;
+                    }
+                } else if (c == (state == stringLiteral ? '"' : '\'') || c == '\n' || c == '\r') {
                     state = code;
                 }
             } else if (c == '/' && next == '/') {
@@ -691,6 +700,11 @@ public class DynamicClientFactory {
                 sb.append(c).append(next);
                 i++;
                 state = blockComment;
+                continue;
+            } else if (src.startsWith("\"\"\"", i)) {
+                sb.append("\"\"\"");
+                i += 2;
+                state = textBlock;
                 continue;
             } else if (c == '"') {
                 state = stringLiteral;

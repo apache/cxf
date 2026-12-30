@@ -44,6 +44,20 @@ public class DynamicClientFactoryTest {
     }
 
     @Test
+    public void testMarkdownCommentNeutralized() {
+        String src = "/// Doc *\\u002f evil();\npublic class A { }\n";
+        assertEquals("/// Doc *&#92;u002f evil();\npublic class A { }\n",
+                     DynamicClientFactory.neutralizeCommentUnicodeEscapes(src));
+    }
+
+    @Test
+    public void testTextBlockUnchanged() {
+        String block = "String t = \"\"\"\n  /* \\u00e9 \" \\\"\"\" // \n\"\"\";\n";
+        String src = block + "/* \\u002f */\n";
+        assertEquals(block + "/* &#92;u002f */\n", DynamicClientFactory.neutralizeCommentUnicodeEscapes(src));
+    }
+
+    @Test
     public void testSourceWithoutCommentsUnchanged() {
         String src = "public class A { String s = \"\\u00e9\"; char c = '\\u00e9'; }";
         assertEquals(src, DynamicClientFactory.neutralizeCommentUnicodeEscapes(src));
