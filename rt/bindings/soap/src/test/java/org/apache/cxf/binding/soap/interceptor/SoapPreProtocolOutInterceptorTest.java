@@ -25,6 +25,8 @@ import java.util.Map;
 
 import javax.xml.namespace.QName;
 
+import jakarta.mail.internet.ContentType;
+import org.apache.cxf.binding.soap.Soap12;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.binding.soap.model.SoapOperationInfo;
 import org.apache.cxf.helpers.CastUtils;
@@ -69,7 +71,46 @@ public class SoapPreProtocolOutInterceptorTest {
         assertEquals("\"http://foo/bar/SEI/opReq\"", soapaction.get(0));
     }
 
+    @Test
+    public void testRequestorOutboundSoapActionIsEscaped() throws Exception {
+        SoapMessage message = setUpMessage("urn:a\"; charset=x; y=\"\\");
+        interceptor.handleMessage(message);
+
+        Map<String, List<String>> reqHeaders
+            = CastUtils.cast((Map<?, ?>)message.get(Message.PROTOCOL_HEADERS));
+        assertEquals("\"urn:a\\\"; charset=x; y=\\\"\\\\\"", reqHeaders.get("soapaction").get(0));
+    }
+
+    @Test
+    public void testRequestorOutboundSoap12ActionIsEscaped() throws Exception {
+        SoapMessage message = setUpMessage("urn:a\\\"; charset=x; y=\"");
+        message.setVersion(Soap12.getInstance());
+        message.put(Message.CONTENT_TYPE, "application/soap+xml");
+        interceptor.handleMessage(message);
+
+        String ct = (String)message.get(Message.CONTENT_TYPE);
+        assertEquals("application/soap+xml; action=\"urn:a\\\\\\\"; charset=x; y=\\\"\"", ct);
+        // the whole action is one parameter
+        assertEquals("urn:a\\\"; charset=x; y=\"", new ContentType(ct).getParameter("action"));
+    }
+
+    @Test
+    public void testQuoteAction() {
+        assertEquals("\"urn:foo\"", SoapPreProtocolOutInterceptor.quoteAction("urn:foo"));
+        // already a quoted string: used as it is
+        assertEquals("\"\"", SoapPreProtocolOutInterceptor.quoteAction("\"\""));
+        assertEquals("\"urn:foo\"", SoapPreProtocolOutInterceptor.quoteAction("\"urn:foo\""));
+        assertEquals("\"urn:a\\\"b\"", SoapPreProtocolOutInterceptor.quoteAction("\"urn:a\\\"b\""));
+        // starts with a quote but is not a quoted string
+        assertEquals("\"\\\"urn:a\\\"; x=y\"", SoapPreProtocolOutInterceptor.quoteAction("\"urn:a\"; x=y"));
+        assertEquals("\"\\\"urn:a\\\\\\\"\"", SoapPreProtocolOutInterceptor.quoteAction("\"urn:a\\\""));
+    }
+
     private SoapMessage setUpMessage() throws Exception {
+        return setUpMessage("http://foo/bar/SEI/opReq");
+    }
+
+    private SoapMessage setUpMessage(String action) throws Exception {
 
         SoapMessage message = new SoapMessage(new MessageImpl());
         Exchange exchange = new ExchangeImpl();
@@ -78,7 +119,7 @@ public class SoapPreProtocolOutInterceptorTest {
                                                              "opResp",
                                                              SEI.class.getMethod("op", new Class[0]));
         SoapOperationInfo sop = new SoapOperationInfo();
-        sop.setAction("http://foo/bar/SEI/opReq");
+        sop.setAction(action);
         bop.addExtensor(sop);
         exchange.put(BindingOperationInfo.class, bop);
         message.setExchange(exchange);
