@@ -24,6 +24,7 @@ import java.util.Map;
 
 import javax.xml.namespace.QName;
 
+import org.apache.commons.text.StringEscapeUtils;
 import org.apache.cxf.common.i18n.Message;
 import org.apache.cxf.helpers.CastUtils;
 import org.apache.cxf.service.model.ServiceInfo;
@@ -113,7 +114,8 @@ public class AntGenerator extends AbstractJAXWSGenerator {
             clearAttributes();
             setAttributes("clientClassNamesMap", clientClassNamesMap);
             setAttributes("serverClassNamesMap", serverClassNamesMap);
-            setAttributes("wsdlLocation", javaModel.getLocation());
+            // the location is written into XML attributes of build.xml
+            setAttributes("wsdlLocation", StringEscapeUtils.escapeXml10(javaModel.getLocation()));
             setCommonAttributes();
 
             doWrite(ANT_TEMPLATE, parseOutputName(null, "build", ".xml"));

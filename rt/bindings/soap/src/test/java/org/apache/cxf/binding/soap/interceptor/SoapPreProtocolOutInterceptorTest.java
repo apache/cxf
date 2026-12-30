@@ -23,9 +23,9 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 
+import javax.mail.internet.ContentType;
 import javax.xml.namespace.QName;
 
-import jakarta.mail.internet.ContentType;
 import org.apache.cxf.binding.soap.Soap12;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.binding.soap.model.SoapOperationInfo;

@@ -39,9 +39,14 @@ import javax.xml.ws.Action;
 import javax.xml.ws.WebFault;
 import javax.xml.ws.WebServiceClient;
 
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+
 import org.apache.cxf.common.i18n.Message;
 import org.apache.cxf.helpers.FileUtils;
 import org.apache.cxf.helpers.IOUtils;
+import org.apache.cxf.staxutils.StaxUtils;
 import org.apache.cxf.tools.common.CommandInterfaceUtils;
 import org.apache.cxf.tools.common.TestFileUtils;
 import org.apache.cxf.tools.common.ToolConstants;
@@ -776,6 +781,25 @@ public class CodeGenBugTest extends AbstractCodeGenTest {
         assertTrue(str.contains("org.apache.cxf.w2j.hello_world_soap_http.Greeter_SoapPortTest2_Client"));
         assertTrue(str.contains("org.apache.cxf.w2j.hello_world_soap_http.Greeter_SoapPortTest1_Server"));
         assertTrue(str.contains("org.apache.cxf.w2j.hello_world_soap_http.Greeter_SoapPortTest2_Server"));
+    }
+
+    @Test
+    public void testAntFileWsdlLocationIsEscaped() throws Exception {
+        String location = "http://localhost:9000/SoapContext/SoapPort?wsdl&a=1&b=\"<2>\"";
+        env.put(ToolConstants.CFG_WSDLURL, getLocation("/wsdl2java_wsdl/hello_world.wsdl"));
+        env.put(ToolConstants.CFG_WSDLLOCATION, location);
+        env.put(ToolConstants.CFG_ANT, ToolConstants.CFG_ANT);
+        env.put(ToolConstants.CFG_SERVICENAME, "SOAPService_Test1");
+        processor.setContext(env);
+
+        processor.execute();
+        // build.xml must still be well formed XML and carry the location unchanged
+        Document doc = StaxUtils.read(new File(output.getCanonicalPath() + "/build.xml"));
+        NodeList cxfruns = doc.getElementsByTagName("cxfrun");
+        assertTrue(cxfruns.getLength() > 0);
+        for (int i = 0; i < cxfruns.getLength(); i++) {
+            assertEquals(location, ((Element)cxfruns.item(i)).getAttribute("param1"));
+        }
     }
 
     @Test
