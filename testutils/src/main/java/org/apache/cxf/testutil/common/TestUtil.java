@@ -53,7 +53,12 @@ public final class TestUtil {
     static {
         int pn = 9000;
         if (Boolean.getBoolean("cxf.useRandomFirstPort")) {
-            pn += new Random().nextInt(500) * 100;
+            // Keep the ports below 32768, where the ephemeral port ranges of Linux (32768-60999),
+            // macOS and Windows (49152-65535) start. The OS gives ports in those ranges to outgoing
+            // connections, which can take a port between its allocation and the bind of the test
+            // server. The 200 possible starts go up to 28900, which leaves room for over 3800 ports
+            // per JVM.
+            pn += new Random().nextInt(200) * 100;
         }
         while (portNum == -1) {
             try {
