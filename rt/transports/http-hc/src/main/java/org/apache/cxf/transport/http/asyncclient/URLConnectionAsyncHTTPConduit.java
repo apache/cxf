@@ -523,6 +523,7 @@ public class URLConnectionAsyncHTTPConduit extends URLConnectionHTTPConduit {
 
             HttpClientContext ctx = HttpClientContext.create();
 
+            final HttpHost proxy = entity.getConfig().getProxy();
             BasicCredentialsProvider credsProvider = new BasicCredentialsProvider() {
 
                 @Override
@@ -530,6 +531,11 @@ public class URLConnectionAsyncHTTPConduit extends URLConnectionHTTPConduit {
                     Credentials creds = super.getCredentials(authscope);
                     if (creds != null) {
                         return creds;
+                    }
+                    // The proxy credentials are only for the proxy, not for a target server that asks for some
+                    if (proxy == null || proxy.getPort() != authscope.getPort()
+                            || !proxy.getHostName().equalsIgnoreCase(authscope.getHost())) {
+                        return null;
                     }
                     if (URLConnectionAsyncHTTPConduit.this.proxyAuthorizationPolicy != null
                             && URLConnectionAsyncHTTPConduit.this.proxyAuthorizationPolicy.getUserName() != null) {
