@@ -32,7 +32,7 @@
     
     <properties>
         <cxf.module.name>org.apache.cxf.systests.microprofile.weld</cxf.module.name>
-        <cxf.jetty.version>11.0.5</cxf.jetty.version>
+        <cxf.jetty.version>11.0.26</cxf.jetty.version>
     </properties>
 
     <dependencies>
