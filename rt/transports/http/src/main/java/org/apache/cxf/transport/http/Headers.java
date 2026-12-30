@@ -20,7 +20,6 @@ package org.apache.cxf.transport.http;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;
-import java.net.URLConnection;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -403,14 +402,18 @@ public class Headers {
      * This procedure sets the URLConnection request properties
      * from the PROTOCOL_HEADERS in the message.
      */
-    private void transferProtocolHeadersToURLConnection(URLConnection connection) {
+    private void transferProtocolHeadersToURLConnection(HttpURLConnection connection) {
+        final boolean sendProxyAuth = connection.usingProxy()
+                && "http".equalsIgnoreCase(connection.getURL().getProtocol());
         boolean addHeaders = MessageUtils.getContextualBoolean(message, ADD_HEADERS_PROPERTY, false);
         for (Map.Entry<String, List<String>> entry : headers.entrySet()) {
             String header = entry.getKey();
             if (HttpHeaderHelper.CONTENT_TYPE.equalsIgnoreCase(header)) {
                 continue;
             }
-
+            if (HttpHeaderHelper.PROXY_AUTHORIZATION.equalsIgnoreCase(header) && !sendProxyAuth) {
+                continue;
+            }
             List<String> headerList = entry.getValue();
             if (addHeaders || HttpHeaderHelper.COOKIE.equalsIgnoreCase(header)) {
                 headerList.forEach(s -> connection.addRequestProperty(header, s));
