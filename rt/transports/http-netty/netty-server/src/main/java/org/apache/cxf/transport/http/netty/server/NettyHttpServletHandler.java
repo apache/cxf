@@ -33,7 +33,6 @@ import org.apache.cxf.transport.http.netty.server.servlet.NettyServletResponse;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
@@ -178,34 +177,30 @@ public class NettyHttpServletHandler extends ChannelInboundHandlerAdapter {
 
         interceptOnRequestFailed(ctx, cause);
 
-        Channel ch = ctx.channel();
-        if (cause instanceof IllegalArgumentException) {
-
-            ch.close();
-
+        if (!ctx.channel().isActive()) {
+            ctx.close();
+        } else if (cause instanceof TooLongFrameException) {
+            sendError(ctx, HttpResponseStatus.BAD_REQUEST);
         } else {
-
-            if (cause instanceof TooLongFrameException) {
-                sendError(ctx, HttpResponseStatus.BAD_REQUEST);
-                return;
-            }
-
-            if (ch.isActive()) {
-                sendError(ctx, HttpResponseStatus.INTERNAL_SERVER_ERROR);
-            }
-
+            sendError(ctx, HttpResponseStatus.INTERNAL_SERVER_ERROR);
         }
-        ctx.close();
     }
 
+    /**
+     * Sends an error response, the channel is closed once it has been written (and not before,
+     * the client would not receive it).
+     */
     private void sendError(ChannelHandlerContext ctx, HttpResponseStatus status) {
         ByteBuf content = Unpooled.copiedBuffer("Failure: " + status.toString() + "\r\n", CharsetUtil.UTF_8);
         FullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1,
                                                                 status,
                                                                 content);
         response.headers().set(HttpHeaderNames.CONTENT_TYPE, "text/plain; charset=UTF-8");
+        response.headers().set(HttpHeaderNames.CONTENT_LENGTH, content.readableBytes());
+        response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
 
-        ctx.write(response).addListener(ChannelFutureListener.CLOSE);
+        // flush it: channelReadComplete() might not be called after a failure
+        ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
     }
 
     private void interceptOnRequestReceived(ChannelHandlerContext ctx, HttpRequest request) {
