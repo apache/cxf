@@ -32,11 +32,13 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.channel.group.DefaultChannelGroup;
+import io.netty.handler.codec.TooLongFrameException;
 import io.netty.handler.codec.http.DefaultFullHttpRequest;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.FullHttpResponse;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpResponseStatus;
+import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.util.ReferenceCountUtil;
 import io.netty.util.concurrent.ImmediateEventExecutor;
@@ -44,6 +46,7 @@ import io.netty.util.concurrent.ImmediateEventExecutor;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -130,12 +133,7 @@ public class NettyHttpServletHandlerTest {
             }
         });
 
-        NettyHttpServletPipelineFactory pipelineFactory = mock(NettyHttpServletPipelineFactory.class);
-        when(pipelineFactory.getAllChannels())
-            .thenReturn(new DefaultChannelGroup(ImmediateEventExecutor.INSTANCE));
-        when(pipelineFactory.getNettyHttpHandler(anyString())).thenReturn(contextHandler);
-
-        EmbeddedChannel channel = new EmbeddedChannel(new NettyHttpServletHandler(pipelineFactory));
+        EmbeddedChannel channel = newChannel(contextHandler);
         channel.writeInbound(newRequest("/test"));
         FullHttpResponse response = channel.readOutbound();
         assertNotNull(response);
@@ -145,6 +143,47 @@ public class NettyHttpServletHandlerTest {
         // the response has been sent (and its buffer released): writing to it must fail
         assertThrows(IOException.class, () -> responseStream.get().write('x'));
         channel.finishAndReleaseAll();
+    }
+
+    @Test
+    public void testErrorIsSentWhenProcessingFails() throws Exception {
+        assertErrorIsSent(new IllegalStateException("processing failed"), HttpResponseStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @Test
+    public void testErrorIsSentWhenProcessingFailsWithIllegalArgument() throws Exception {
+        // for instance, a JAX-RS AsyncResponse is not supported
+        assertErrorIsSent(new IllegalArgumentException("not supported"), HttpResponseStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @Test
+    public void testErrorIsSentWhenFrameIsTooLong() throws Exception {
+        assertErrorIsSent(new TooLongFrameException("too long"), HttpResponseStatus.BAD_REQUEST);
+    }
+
+    private static void assertErrorIsSent(Exception failure, HttpResponseStatus expectedStatus) {
+        EmbeddedChannel channel = newChannel(null);
+        // no channelReadComplete() event, which would flush the response
+        channel.pipeline().fireExceptionCaught(failure);
+
+        FullHttpResponse response = channel.readOutbound();
+        assertNotNull(response);
+        assertEquals(expectedStatus, response.status());
+        assertEquals(response.content().readableBytes(), HttpUtil.getContentLength(response));
+        assertFalse(HttpUtil.isKeepAlive(response));
+        ReferenceCountUtil.release(response);
+
+        // closed once the response has been sent
+        assertFalse(channel.isOpen());
+        channel.finishAndReleaseAll();
+    }
+
+    private static EmbeddedChannel newChannel(NettyHttpContextHandler contextHandler) {
+        NettyHttpServletPipelineFactory pipelineFactory = mock(NettyHttpServletPipelineFactory.class);
+        when(pipelineFactory.getAllChannels())
+            .thenReturn(new DefaultChannelGroup(ImmediateEventExecutor.INSTANCE));
+        when(pipelineFactory.getNettyHttpHandler(anyString())).thenReturn(contextHandler);
+        return new EmbeddedChannel(new NettyHttpServletHandler(pipelineFactory));
     }
 
     private static FullHttpRequest newRequest(String uri) {
@@ -158,18 +197,13 @@ public class NettyHttpServletHandlerTest {
     }
 
     private static void process(NettyHttpContextHandler contextHandler, FullHttpRequest request) {
-        // failure path: the handler closes the channel, so no response is checked here
+        // failure path: the error response is checked by assertErrorIsSent()
         process(contextHandler, request, null);
     }
 
     private static void process(NettyHttpContextHandler contextHandler, FullHttpRequest request,
                                 HttpResponseStatus expectedStatus) {
-        NettyHttpServletPipelineFactory pipelineFactory = mock(NettyHttpServletPipelineFactory.class);
-        when(pipelineFactory.getAllChannels())
-            .thenReturn(new DefaultChannelGroup(ImmediateEventExecutor.INSTANCE));
-        when(pipelineFactory.getNettyHttpHandler(anyString())).thenReturn(contextHandler);
-
-        EmbeddedChannel channel = new EmbeddedChannel(new NettyHttpServletHandler(pipelineFactory));
+        EmbeddedChannel channel = newChannel(contextHandler);
         try {
             channel.writeInbound(request);
             if (expectedStatus == null) {
