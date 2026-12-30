@@ -338,25 +338,21 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
             final boolean addHeaders = MessageUtils.getContextualBoolean(outMessage, 
                  Headers.ADD_HEADERS_PROPERTY, false);
             for (Map.Entry<String, List<String>> header : h.headerMap().entrySet()) {
-                if (HttpHeaderHelper.CONTENT_TYPE.equalsIgnoreCase(header.getKey())) {
+                if (HttpHeaderHelper.CONTENT_TYPE.equalsIgnoreCase(header.getKey())
+                    || HttpHeaderHelper.CONTENT_LENGTH.equalsIgnoreCase(header.getKey())) {
                     continue;
                 }
                 if (HttpHeaderHelper.PROXY_AUTHORIZATION.equalsIgnoreCase(header.getKey()) && !sendProxyAuth) {
                     continue;
                 }
                 if (addHeaders || HttpHeaderHelper.COOKIE.equalsIgnoreCase(header.getKey())) {
+                    // one header per value
+                    entity.removeHeaders(header.getKey());
                     for (String s : header.getValue()) {
-                        entity.addHeader(HttpHeaderHelper.COOKIE, s);
+                        entity.addHeader(header.getKey(), s);
                     }
-                } else if (!"Content-Length".equalsIgnoreCase(header.getKey())) {
-                    StringBuilder b = new StringBuilder();
-                    for (int i = 0; i < header.getValue().size(); i++) {
-                        b.append(header.getValue().get(i));
-                        if (i + 1 < header.getValue().size()) {
-                            b.append(',');
-                        }
-                    }
-                    entity.setHeader(header.getKey(), b.toString());
+                } else {
+                    entity.setHeader(header.getKey(), String.join(",", header.getValue()));
                 }
                 if (!entity.containsHeader("User-Agent")) {
                     entity.setHeader("User-Agent", Version.getCompleteVersionString());
