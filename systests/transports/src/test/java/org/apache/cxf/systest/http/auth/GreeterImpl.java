@@ -18,13 +18,30 @@
  */
 package org.apache.cxf.systest.http.auth;
 
+import java.util.List;
+import java.util.Map;
+
+import jakarta.annotation.Resource;
+import jakarta.xml.ws.WebServiceContext;
+import org.apache.cxf.helpers.CastUtils;
+import org.apache.cxf.message.Message;
 import org.apache.hello_world.Greeter;
 import org.apache.hello_world.messages.PingMeFault;
 
+
 public class GreeterImpl implements Greeter {
+    @Resource
+    private WebServiceContext context;
 
     public String sayHi() {
-        return "Hi";
+        final Map<String, List<String>> headers = CastUtils.cast((Map<?, ?>)context
+                .getMessageContext()
+                .get(Message.PROTOCOL_HEADERS));
+        if (headers.get("Proxy-Authorization") != null) {
+            return "Hi " + headers.get("Proxy-Authorization");
+        } else {
+            return "Hi";
+        }
     }
 
     public void pingMe() throws PingMeFault {

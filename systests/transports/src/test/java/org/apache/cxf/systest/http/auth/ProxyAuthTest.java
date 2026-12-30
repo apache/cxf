@@ -209,7 +209,7 @@ public class ProxyAuthTest extends AbstractBusClientServerTestBase {
             .getOutInterceptors()
             .add(new AbstractPhaseInterceptor<Message>(Phase.POST_LOGICAL_ENDING) {
                 public void handleMessage(Message message) throws Fault {
-                    if (async && https) {
+                    if (https) {
                         final CXFHttpRequest entity = message.get(CXFHttpRequest.class);
                         if (entity != null && entity.containsHeader("Proxy-Authorization")) {
                             throw new RuntimeException("Should not have Proxy-Authorization");
