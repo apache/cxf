@@ -28,6 +28,8 @@ import java.net.URLConnection;
 import java.util.HashMap;
 import java.util.Map;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.cxf.Bus;
 import org.apache.cxf.configuration.Configurer;
 import org.apache.cxf.configuration.jsse.TLSServerParameters;
@@ -50,6 +52,8 @@ public class NettyHttpServerEngineTest {
         = Integer.valueOf(TestUtil.getPortNumber(NettyHttpServerEngineTest.class, 2));
     private static final int PORT3
         = Integer.valueOf(TestUtil.getPortNumber(NettyHttpServerEngineTest.class, 3));
+    private static final int PORT4
+        = Integer.valueOf(TestUtil.getPortNumber(NettyHttpServerEngineTest.class, 4));
 
 
     private Bus bus;
@@ -152,6 +156,36 @@ public class NettyHttpServerEngineTest {
         factory.createNettyHttpServerEngine(PORT2, "https");
 
         NettyHttpServerEngineFactory.destroyForPort(PORT2);
+    }
+
+    @Test
+    public void testErrorResponseIsReceived() throws Exception {
+        NettyHttpServerEngine engine = factory.createNettyHttpServerEngine(PORT4, "http");
+        try {
+            engine.addServant(new URL("http://localhost:" + PORT4 + "/test/failure"),
+                new NettyHttpTestHandler("failure", true) {
+                    @Override
+                    public void handle(String target, HttpServletRequest request, HttpServletResponse resp) {
+                        throw new IllegalStateException("processing failed");
+                    }
+                });
+
+            assertServerError("/test/failure");
+            // no servant for this context
+            assertServerError("/unknown");
+        } finally {
+            NettyHttpServerEngineFactory.destroyForPort(PORT4);
+        }
+    }
+
+    private static void assertServerError(String path) throws Exception {
+        HttpURLConnection connection =
+            (HttpURLConnection) new URL("http://localhost:" + PORT4 + path).openConnection();
+        connection.setReadTimeout(10000);
+        assertEquals(500, connection.getResponseCode());
+        try (InputStream in = connection.getErrorStream()) {
+            assertTrue(IOUtils.toString(in).startsWith("Failure: 500"));
+        }
     }
 
     private static String getResponse(String target) throws Exception {
