@@ -658,8 +658,7 @@ public class AsyncHTTPConduit extends HttpClientHTTPConduit {
                 credsProvider.setCredentials(new AuthScope(url.getHost(), url.getPort()), creds);
                 ctx.setUserToken(creds.getUserPrincipal());
             }
-            @SuppressWarnings("unchecked")
-            Registry<AuthSchemeFactory> asp = (Registry<AuthSchemeFactory>)outMessage
+            @SuppressWarnings("unchecked") Registry<AuthSchemeFactory> asp = (Registry<AuthSchemeFactory>)outMessage
                 .getContextualProperty(AuthSchemeFactory.class.getName());
             if (asp != null) {
                 ctx.setAuthSchemeRegistry(asp);
