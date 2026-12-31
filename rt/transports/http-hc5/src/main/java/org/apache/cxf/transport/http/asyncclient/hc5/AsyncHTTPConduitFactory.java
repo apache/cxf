@@ -375,6 +375,7 @@ public class AsyncHTTPConduitFactory implements HTTPConduitFactory {
         final HttpAsyncClientBuilder httpAsyncClientBuilder = HttpAsyncClients
             .custom()
             .setConnectionManager(connectionManager)
+            .setProxyAuthenticationStrategy(new LimitedProxyAuthenticationStrategy())
             .setRedirectStrategy(redirectStrategy)
             .setDefaultCookieStore(new BasicCookieStore() {
                 private static final long serialVersionUID = 1L;
