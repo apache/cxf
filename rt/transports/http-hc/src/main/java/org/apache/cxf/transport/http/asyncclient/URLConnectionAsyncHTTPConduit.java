@@ -281,6 +281,8 @@ public class URLConnectionAsyncHTTPConduit extends URLConnectionHTTPConduit {
 
         private Object sessionLock = new Object();
         private boolean closed;
+        // the last URL retransmitted to let HTTPClient handle the authorization
+        private URI authorizationRetransmitURL;
 
         public AsyncWrappedOutputStream(Message message,
                                         boolean needToCacheRequest,
@@ -851,10 +853,12 @@ public class URLConnectionAsyncHTTPConduit extends URLConnectionHTTPConduit {
 
         protected boolean authorizationRetransmit() throws IOException {
             boolean b = super.authorizationRetransmit();
-            if (!b) {
+            if (!b && !url.equals(authorizationRetransmitURL)) {
                 //HTTPClient may be handling the authorization things instead of us, we
                 //just need to make sure we set the cookies and proceed and HC
-                //will do the negotiation and such.
+                //will do the negotiation and such. Only try once for a URL, as the
+                //server may ask for the authorization again and again.
+                authorizationRetransmitURL = url;
                 try {
                     closeInputStream();
                 } catch (Throwable t) {
