@@ -380,6 +380,7 @@ public class AsyncHTTPConduitFactory implements HTTPConduitFactory {
         final HttpAsyncClientBuilder httpAsyncClientBuilder = HttpAsyncClients
             .custom()
             .setConnectionManager(connectionManager)
+            .setProxyAuthenticationStrategy(new LimitedProxyAuthenticationStrategy())
             .setRedirectStrategy(redirectStrategy)
             .setHttp1Config(http1Config())
             .setDefaultCookieStore(new BasicCookieStore() {

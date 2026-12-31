@@ -31,13 +31,16 @@ import jakarta.xml.ws.BindingProvider;
 import jakarta.xml.ws.WebServiceException;
 import org.apache.cxf.Bus;
 import org.apache.cxf.BusFactory;
+import org.apache.cxf.configuration.security.ProxyAuthorizationPolicy;
 import org.apache.cxf.endpoint.Client;
 import org.apache.cxf.endpoint.Endpoint;
 import org.apache.cxf.endpoint.UpfrontConduitSelector;
 import org.apache.cxf.frontend.ClientProxy;
+import org.apache.cxf.message.Message;
 import org.apache.cxf.service.model.EndpointInfo;
 import org.apache.cxf.transport.http.HTTPConduit;
 import org.apache.cxf.transport.http.HTTPConduitFactory;
+import org.apache.cxf.transport.http.Headers;
 import org.apache.cxf.transports.http.configuration.HTTPClientPolicy;
 import org.apache.hello_world_soap_http.Greeter;
 import org.apache.hello_world_soap_http.SOAPService;
@@ -50,6 +53,7 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 /**
@@ -62,11 +66,13 @@ public class AsyncHTTPConduitAuthorizationRetransmitTest {
 
     private final boolean urlConnection;
     private final AtomicInteger requests = new AtomicInteger();
+    private final AtomicInteger acceptedRequests = new AtomicInteger();
 
     private Bus bus;
     private HttpServer server;
     private volatile int status;
     private volatile String challenge;
+    private volatile boolean useProxy;
 
     public AsyncHTTPConduitAuthorizationRetransmitTest(boolean urlConnection) {
         this.urlConnection = urlConnection;
@@ -84,7 +90,16 @@ public class AsyncHTTPConduitAuthorizationRetransmitTest {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getByName("localhost"), 0), 0);
         server.createContext("/", exchange -> {
             exchange.getRequestBody().readAllBytes();
-            if (challenge != null) {
+            if (useProxy) {
+                // the proxy only accepts Digest, and then passes on the response of the target
+                final String authorization = exchange.getRequestHeaders().getFirst("Proxy-Authorization");
+                final boolean accepted = authorization != null && authorization.startsWith("Digest");
+                if (accepted) {
+                    acceptedRequests.incrementAndGet();
+                }
+                exchange.getResponseHeaders().add("Proxy-Authenticate", accepted ? "Basic realm=\"target\""
+                    : "Digest realm=\"proxy\", nonce=\"nonce\", qop=\"auth\"");
+            } else if (challenge != null) {
                 exchange.getResponseHeaders().add(challenge, "Basic realm=\"test\"");
             }
             exchange.sendResponseHeaders(requests.incrementAndGet() > MAX_REQUESTS ? 500 : status, -1);
@@ -119,6 +134,17 @@ public class AsyncHTTPConduitAuthorizationRetransmitTest {
         assertEquals("Wrong number of requests", 2, requests.get());
     }
 
+    @Test
+    public void testProxyAuthenticationRequiredByTargetBehindProxy() throws Exception {
+        status = 407;
+        useProxy = true;
+
+        invoke();
+
+        assertTrue("The proxy did not accept any request", acceptedRequests.get() > 0);
+        assertTrue("Too many requests: " + requests.get(), requests.get() < MAX_REQUESTS);
+    }
+
     private void invoke() throws Exception {
         final Greeter greeter = new SOAPService().getSoapPort();
         final Client client = ClientProxy.getClient(greeter);
@@ -140,10 +166,27 @@ public class AsyncHTTPConduitAuthorizationRetransmitTest {
         policy.setAutoRedirect(true);
         conduit.setClient(policy);
 
+        String address = "http://localhost:" + server.getAddress().getPort() + "/SoapContext/SoapPort";
+        if (useProxy) {
+            address = "http://target.invalid/SoapContext/SoapPort";
+            policy.setAllowChunking(false);
+            policy.setProxyServer("localhost");
+            policy.setProxyServerPort(server.getAddress().getPort());
+            final ProxyAuthorizationPolicy proxyAuthorization = new ProxyAuthorizationPolicy();
+            proxyAuthorization.setAuthorizationType("Digest");
+            proxyAuthorization.setUserName("proxy-user");
+            proxyAuthorization.setPassword("proxy-password");
+            conduit.setProxyAuthorization(proxyAuthorization);
+        }
+
         final BindingProvider provider = (BindingProvider)greeter;
-        provider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
-            "http://localhost:" + server.getAddress().getPort() + "/SoapContext/SoapPort");
+        provider.getRequestContext().put(BindingProvider.ENDPOINT_ADDRESS_PROPERTY, address);
         provider.getRequestContext().put(AsyncHTTPConduit.USE_ASYNC, Boolean.TRUE);
+        if (useProxy) {
+            // HttpClient only sends a request again by itself if it has no body to stream
+            provider.getRequestContext().put(Message.HTTP_REQUEST_METHOD, "GET");
+            provider.getRequestContext().put(Headers.EMPTY_REQUEST_PROPERTY, Boolean.TRUE);
+        }
 
         try {
             greeter.greetMe("test");
