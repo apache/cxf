@@ -43,6 +43,7 @@ import org.apache.cxf.jaxrs.ext.MessageContext;
 import org.apache.cxf.jaxrs.impl.MetadataMap;
 import org.apache.cxf.jaxrs.utils.ExceptionUtils;
 import org.apache.cxf.jaxrs.utils.FormUtils;
+import org.apache.cxf.jaxrs.utils.HttpUtils;
 import org.apache.cxf.jaxrs.utils.JAXRSUtils;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.rs.security.oauth2.common.ClientAccessToken;
@@ -78,6 +79,7 @@ public class ClientCodeRequestFilter implements ContainerRequestFilter {
     private CodeVerifierTransformer codeVerifierTransformer;
     private OAuthJoseJwtProducer codeRequestJoseProducer;
     private boolean useAuthorizationHeader = true;
+    private String issuer;
 
     @Override
     public void filter(ContainerRequestContext rc) throws IOException {
@@ -110,6 +112,11 @@ public class ClientCodeRequestFilter implements ContainerRequestFilter {
         }
         // complete the code flow if possible
         MultivaluedMap<String, String> requestParams = toRequestState(rc, ui);
+        if (codeResponseQueryParamsAvailable(requestParams) && !isIssuerValid(requestParams)) {
+            LOG.warning("The issuer in the authorization response is missing or not expected");
+            rc.abortWith(Response.status(401).build());
+            return;
+        }
         if (codeResponseQueryParamsAvailable(requestParams)
             && (completeUri == null || absoluteRequestUri.endsWith(completeUri))) {
             processCodeResponse(rc, ui, requestParams);
@@ -143,6 +150,26 @@ public class ClientCodeRequestFilter implements ContainerRequestFilter {
     private boolean codeResponseQueryParamsAvailable(MultivaluedMap<String, String> queries) {
         return queries.containsKey(OAuthConstants.AUTHORIZATION_CODE_VALUE)
             || queries.containsKey(OAuthConstants.ERROR_KEY);
+    }
+
+    private boolean isIssuerValid(MultivaluedMap<String, String> requestParams) {
+        if (issuer == null) {
+            return true;
+        }
+        List<String> values = requestParams.get(OAuthConstants.ISSUER);
+        if (values == null || values.size() != 1 || values.get(0) == null) {
+            return false;
+        }
+        String value = values.get(0);
+        if (!decodeRequestParameters) {
+            try {
+                value = HttpUtils.urlDecode(value);
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+        }
+        // RFC 9207 requires a simple string comparison
+        return issuer.equals(value);
     }
 
     protected void checkSecurityContextStart(ContainerRequestContext rc) {
@@ -415,6 +442,21 @@ public class ClientCodeRequestFilter implements ContainerRequestFilter {
 
     public void setCodeRequestJoseProducer(OAuthJoseJwtProducer codeRequestJoseProducer) {
         this.codeRequestJoseProducer = codeRequestJoseProducer;
+    }
+
+    /**
+     * Set the issuer identifier of the authorization server this filter redirects to. If it is set then
+     * an authorization response, including an error response, is rejected before the code is sent to
+     * the access token service unless it has exactly one "iss" parameter with the same value. This prevents
+     * the mix-up attacks when a client works with several authorization servers.
+     * It is not set by default and must only be set if the authorization server supports RFC 9207,
+     * see "authorization_response_iss_parameter_supported" in its metadata.
+     *
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc9207">RFC 9207</a>
+     * @param issuer the expected issuer identifier
+     */
+    public void setIssuer(String issuer) {
+        this.issuer = issuer;
     }
 
     public void setUseAuthorizationHeader(boolean useAuthorizationHeader) {

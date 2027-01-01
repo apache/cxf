@@ -166,6 +166,7 @@ public class OidcImplicitService extends ImplicitGrantService {
         response.setResponseType(state.getResponseType());
         response.setRedirectUri(state.getRedirectUri());
         response.setState(state.getState());
+        response.setIssuer(getIssuer());
         return response;
     }
 

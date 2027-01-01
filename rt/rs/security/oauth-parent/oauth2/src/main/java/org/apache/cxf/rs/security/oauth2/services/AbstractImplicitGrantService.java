@@ -122,6 +122,7 @@ public abstract class AbstractImplicitGrantService extends RedirectionBasedGrant
         bean.setResponseType(OAuthConstants.TOKEN_RESPONSE_TYPE);
         bean.setRedirectUri(state.getRedirectUri());
         bean.setState(state.getState());
+        bean.setIssuer(getIssuer());
         bean.setAccessToken(clientToken.getTokenKey());
         bean.setAccessTokenType(clientToken.getTokenType());
         bean.setAccessTokenExpiresIn(clientToken.getExpiresIn());
@@ -182,6 +183,7 @@ public abstract class AbstractImplicitGrantService extends RedirectionBasedGrant
         if (reportClientId) {
             sb.append('&').append(OAuthConstants.CLIENT_ID).append('=').append(state.getClientId());
         }
+        appendIssuer(sb);
     }
 
     protected void processRefreshToken(StringBuilder sb, String refreshToken) {
@@ -202,8 +204,15 @@ public abstract class AbstractImplicitGrantService extends RedirectionBasedGrant
             sb.append('&');
             sb.append(OAuthConstants.STATE).append('=').append(state);
         }
+        appendIssuer(sb);
 
         return Response.seeOther(URI.create(sb.toString())).build();
+    }
+
+    private void appendIssuer(StringBuilder sb) {
+        if (getIssuer() != null) {
+            sb.append('&').append(OAuthConstants.ISSUER).append('=').append(HttpUtils.urlEncode(getIssuer()));
+        }
     }
 
     protected StringBuilder getUriWithFragment(String redirectUri) {

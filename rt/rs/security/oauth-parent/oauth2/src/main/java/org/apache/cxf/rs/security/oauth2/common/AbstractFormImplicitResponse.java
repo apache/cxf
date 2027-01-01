@@ -25,6 +25,7 @@ public abstract class AbstractFormImplicitResponse {
     private String responseType;
     private String redirectUri;
     private String state;
+    private String issuer;
     private Map<String, String> parameters = new LinkedHashMap<>();
     public String getRedirectUri() {
         return redirectUri;
@@ -47,6 +48,14 @@ public abstract class AbstractFormImplicitResponse {
 
     public void setState(String state) {
         this.state = state;
+    }
+
+    public String getIssuer() {
+        return issuer;
+    }
+
+    public void setIssuer(String issuer) {
+        this.issuer = issuer;
     }
 
     public Map<String, String> getParameters() {

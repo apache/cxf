@@ -100,6 +100,7 @@ public class AuthorizationCodeGrantService extends RedirectionBasedGrantService 
             bean.setExpiresIn(grant.getExpiresIn());
             bean.setState(state.getState());
             bean.setRedirectUri(state.getRedirectUri());
+            bean.setIssuer(getIssuer());
             return createHtmlResponse(bean);
         } else {
             // return the code by appending it as a query parameter to the redirect URI
@@ -179,6 +180,9 @@ public class AuthorizationCodeGrantService extends RedirectionBasedGrantService 
         UriBuilder ub = UriBuilder.fromUri(redirectUri);
         if (state != null) {
             ub.queryParam(OAuthConstants.STATE, state);
+        }
+        if (getIssuer() != null) {
+            ub.queryParam(OAuthConstants.ISSUER, getIssuer());
         }
         return ub;
     }

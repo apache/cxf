@@ -49,6 +49,8 @@ public class AuthorizationMetadataService {
     // Optional
     private boolean dynamicRegistrationEndpointNotAvailable;
     private String dynamicRegistrationEndpointAddress;
+    // Optional, RFC 9207
+    private boolean authorizationResponseIssParameterSupported;
 
     @GET
     @Path("oauth-authorization-server")
@@ -93,6 +95,10 @@ public class AuthorizationMetadataService {
             String theDynamicRegistrationEndpointAddress =
                 calculateEndpointAddress(dynamicRegistrationEndpointAddress, baseUri, "/dynamic/register");
             cfg.put("registration_endpoint", theDynamicRegistrationEndpointAddress);
+        }
+        // Issuer parameter in the authorization responses
+        if (isAuthorizationResponseIssParameterSupported()) {
+            cfg.put(AuthorizationMetadata.AUTHORIZATION_RESPONSE_ISS_PARAMETER_SUPPORTED, Boolean.TRUE);
         }
     }
 
@@ -179,6 +185,19 @@ public class AuthorizationMetadataService {
 
     public void setDynamicRegistrationEndpointAddress(String dynamicRegistrationEndpointAddress) {
         this.dynamicRegistrationEndpointAddress = dynamicRegistrationEndpointAddress;
+    }
+
+    public boolean isAuthorizationResponseIssParameterSupported() {
+        return authorizationResponseIssParameterSupported;
+    }
+
+    /**
+     * Report that the "iss" parameter is returned in the authorization responses, see RFC 9207.
+     * Set it to true only if all the authorization services described by this metadata
+     * have been configured with {@link RedirectionBasedGrantService#setIssuer(String)}.
+     */
+    public void setAuthorizationResponseIssParameterSupported(boolean authorizationResponseIssParameterSupported) {
+        this.authorizationResponseIssParameterSupported = authorizationResponseIssParameterSupported;
     }
 
     private String buildIssuerUri(String baseUri) {

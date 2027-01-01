@@ -68,6 +68,7 @@ under the License.
        <property name="accessTokenServiceClient" ref="atServiceClient"/>
        <property name="consumer" ref="consumer"/>
        <property name="clientCodeStateManager" ref="stateManager"/>
+       <property name="issuer" value="https://localhost:${testutil.ports.jaxrs-oauth2-service}"/>
    </bean>
    
    <jaxrs:server 

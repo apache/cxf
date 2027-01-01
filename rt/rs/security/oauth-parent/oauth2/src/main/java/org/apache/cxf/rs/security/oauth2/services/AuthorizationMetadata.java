@@ -58,6 +58,8 @@ public class AuthorizationMetadata extends JsonMapObject {
     public static final String INTROSPECTION_ENDPOINT_AUTH_SIGNING_ALG_VALUES_SUPPORTED =
         "introspection_endpoint_auth_signing_alg_values_supported";
     public static final String CODE_CHALLENGE_METHODS_SUPPORTED = "code_challenge_methods_supported";
+    public static final String AUTHORIZATION_RESPONSE_ISS_PARAMETER_SUPPORTED =
+        "authorization_response_iss_parameter_supported";
 
     public AuthorizationMetadata() {
     }
@@ -246,6 +248,19 @@ public class AuthorizationMetadata extends JsonMapObject {
 
     public void setCodeChallengeMethodsSupported(List<String> codeChallengeMethodsSupported) {
         setProperty(CODE_CHALLENGE_METHODS_SUPPORTED, codeChallengeMethodsSupported);
+    }
+
+    /**
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc9207#section-3">RFC 9207, Authorization Server Metadata</a>
+     */
+    public boolean isAuthorizationResponseIssParameterSupported() {
+        Boolean supported = getBooleanProperty(AUTHORIZATION_RESPONSE_ISS_PARAMETER_SUPPORTED);
+        // the default is false if the property is omitted
+        return supported != null && supported;
+    }
+
+    public void setAuthorizationResponseIssParameterSupported(boolean supported) {
+        setProperty(AUTHORIZATION_RESPONSE_ISS_PARAMETER_SUPPORTED, supported);
     }
 
     protected URL getURLProperty(String name) {

@@ -69,6 +69,7 @@ under the License.
    
    <bean id="authorizationService" class="org.apache.cxf.rs.security.oauth2.services.AuthorizationCodeGrantService">
       <property name="dataProvider" ref="oauthProvider"/>
+      <property name="issuer" value="https://localhost:${testutil.ports.jaxrs-oauth2-service}"/>
    </bean>
    
    <bean id="implicitService" class="org.apache.cxf.rs.security.oauth2.services.ImplicitGrantService">
