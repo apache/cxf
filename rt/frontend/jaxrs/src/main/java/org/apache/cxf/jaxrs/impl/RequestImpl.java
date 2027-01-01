@@ -21,6 +21,7 @@ package org.apache.cxf.jaxrs.impl;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -202,19 +203,14 @@ public class RequestImpl implements Request {
             return date == null ? null : evaluateIfNotModifiedSince(date);
         }
 
-        try {
-            for (String value : ifMatch) {
-                if ("*".equals(value)) {
-                    return null;
-                }
-                EntityTag requestTag = EntityTag.valueOf(value);
-                // must be a strong comparison
-                if (!requestTag.isWeak() && !eTag.isWeak() && requestTag.equals(eTag)) {
-                    return null;
-                }
+        if (ifMatch.contains("*")) {
+            return null;
+        }
+        for (EntityTag requestTag : getEntityTags(HttpHeaders.IF_MATCH)) {
+            // must be a strong comparison
+            if (!requestTag.isWeak() && !eTag.isWeak() && requestTag.equals(eTag)) {
+                return null;
             }
-        } catch (IllegalArgumentException ex) {
-            // ignore
         }
         return Response.status(Response.Status.PRECONDITION_FAILED).tag(eTag);
     }
@@ -226,26 +222,47 @@ public class RequestImpl implements Request {
             return lastModified == null ? null : evaluateIfModifiedSince(lastModified);
         }
 
-        String method = getMethod();
-        boolean getOrHead = HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method);
-        try {
-            for (String value : ifNonMatch) {
-                boolean result = "*".equals(value);
-                if (!result) {
-                    EntityTag requestTag = EntityTag.valueOf(value);
-                    result = getOrHead ? requestTag.equals(eTag)
-                        : !requestTag.isWeak() && !eTag.isWeak() && requestTag.equals(eTag);
-                }
-                if (result) {
-                    Response.Status status = getOrHead ? Response.Status.NOT_MODIFIED
-                        : Response.Status.PRECONDITION_FAILED;
-                    return Response.status(status).tag(eTag);
+        boolean result = ifNonMatch.contains("*");
+        if (!result) {
+            for (EntityTag requestTag : getEntityTags(HttpHeaders.IF_NONE_MATCH)) {
+                // must be a weak comparison
+                if (requestTag.getValue().equals(eTag.getValue())) {
+                    result = true;
+                    break;
                 }
             }
-        } catch (IllegalArgumentException ex) {
-            // ignore
+        }
+        if (result) {
+            String method = getMethod();
+            boolean getOrHead = HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method);
+            Response.Status status = getOrHead ? Response.Status.NOT_MODIFIED
+                : Response.Status.PRECONDITION_FAILED;
+            return Response.status(status).tag(eTag);
         }
         return null;
+    }
+
+    // Splits on the commas between the entity tags, a quoted entity tag can contain commas too.
+    // The malformed entity tags are skipped.
+    private List<EntityTag> getEntityTags(String headerName) {
+        // getRequestHeader may have split the value on every comma
+        String value = headers.getHeaderString(headerName);
+        List<EntityTag> tags = new ArrayList<>();
+        boolean quoted = false;
+        int start = 0;
+        for (int i = 0; i <= value.length(); i++) {
+            if (i == value.length() || value.charAt(i) == ',' && !quoted) {
+                try {
+                    tags.add(EntityTag.valueOf(value.substring(start, i)));
+                } catch (IllegalArgumentException ex) {
+                    // ignore
+                }
+                start = i + 1;
+            } else if (value.charAt(i) == '"') {
+                quoted = !quoted;
+            }
+        }
+        return tags;
     }
 
     public ResponseBuilder evaluatePreconditions(Date lastModified) {
@@ -327,14 +344,12 @@ public class RequestImpl implements Request {
 
     public ResponseBuilder evaluatePreconditions() {
         List<String> ifMatch = headers.getRequestHeader(HttpHeaders.IF_MATCH);
-        if (ifMatch != null) {
-            for (String value : ifMatch) {
-                if (!"*".equals(value)) {
-                    return Response.status(Response.Status.PRECONDITION_FAILED).tag(EntityTag.valueOf(value));
-                }
-            }
+        if (ifMatch == null || ifMatch.stream().allMatch("*"::equals)) {
+            return null;
         }
-        return null;
+        ResponseBuilder rb = Response.status(Response.Status.PRECONDITION_FAILED);
+        List<EntityTag> tags = getEntityTags(HttpHeaders.IF_MATCH);
+        return tags.isEmpty() ? rb : rb.tag(tags.get(0));
     }
 
     private static final class VariantComparator implements Comparator<Variant> {
