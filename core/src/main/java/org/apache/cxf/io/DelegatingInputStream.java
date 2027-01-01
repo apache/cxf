@@ -48,19 +48,17 @@ public class DelegatingInputStream extends FilterInputStream {
      */
     public void cacheInput() {
         if (!cached) {
-            CachedOutputStream cache = new CachedOutputStream();
-            try {
-                InputStream origIn = in;
-                IOUtils.copy(in, cache);
+            InputStream origIn = in;
+            try (CachedOutputStream cache = new CachedOutputStream()) {
+                IOUtils.copy(origIn, cache);
                 if (cache.size() > 0) {
                     in = cache.getInputStream();
                 } else {
                     in = new ByteArrayInputStream(new byte[0]);
                 }
-                cache.close();
                 origIn.close();
             } catch (IOException e) {
-                //ignore
+                //ignore: keep the original stream in place so any unread data can still be read
             }
             cached = true;
         }
