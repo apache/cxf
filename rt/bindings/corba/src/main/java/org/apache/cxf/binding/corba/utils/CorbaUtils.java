@@ -330,19 +330,19 @@ public final class CorbaUtils {
                         member.label.insert_short(Short.parseShort(cs.getLabel()));
                         break;
                     case TCKind._tk_ushort:
-                        member.label.insert_ushort(Short.parseShort(cs.getLabel()));
+                        member.label.insert_ushort(parseUnsignedShort(cs.getLabel()));
                         break;
                     case TCKind._tk_long:
                         member.label.insert_long(Integer.parseInt(cs.getLabel()));
                         break;
                     case TCKind._tk_ulong:
-                        member.label.insert_ulong(Integer.parseInt(cs.getLabel()));
+                        member.label.insert_ulong(Integer.parseUnsignedInt(cs.getLabel()));
                         break;
                     case TCKind._tk_longlong:
                         member.label.insert_longlong(Long.parseLong(cs.getLabel()));
                         break;
                     case TCKind._tk_ulonglong:
-                        member.label.insert_ulonglong(Long.parseLong(cs.getLabel()));
+                        member.label.insert_ulonglong(Long.parseUnsignedLong(cs.getLabel()));
                         break;
                     case TCKind._tk_char:
                         member.label.insert_char(cs.getLabel().charAt(0));
@@ -379,6 +379,14 @@ public final class CorbaUtils {
                                    discTC,
                                    members.values().toArray(
                                        new UnionMember[members.size()]));
+    }
+
+    private static short parseUnsignedShort(String label) {
+        int value = Integer.parseInt(label);
+        if (value < 0 || value > 0xFFFF) {
+            throw new NumberFormatException("Value out of range for an unsigned short: " + label);
+        }
+        return (short)value;
     }
 
     public static String getTypeCodeName(String name) {
