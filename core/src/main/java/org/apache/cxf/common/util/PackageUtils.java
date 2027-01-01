@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.StringTokenizer;
 
 import org.apache.cxf.helpers.JavaUtils;
@@ -126,7 +127,7 @@ public final class PackageUtils {
             String token = tokens.get(i);
             token = removeIllegalIdentifierChars(token);
 
-            token = token.toLowerCase();
+            token = token.toLowerCase(Locale.ROOT);
 
             // this will check for reserved keywords
             if (JavaUtils.isJavaKeyword(token)) {
