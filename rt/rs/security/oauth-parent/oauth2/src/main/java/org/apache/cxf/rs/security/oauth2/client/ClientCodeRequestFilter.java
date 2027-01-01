@@ -58,6 +58,10 @@ import org.apache.cxf.rt.security.crypto.CryptoUtils;
 @Priority(Priorities.AUTHENTICATION + 1)
 public class ClientCodeRequestFilter implements ContainerRequestFilter {
     protected static final Logger LOG = LogUtils.getL7dLogger(ClientCodeRequestFilter.class);
+    // The Referer-derived complete URI is a property of the current request, not of the filter,
+    // so it is kept on the message instead of in the configured completeUri field
+    private static final String COMPLETE_URI_PROPERTY =
+        ClientCodeRequestFilter.class.getName() + ".completeUri";
     @Context
     private MessageContext mc;
 
@@ -88,17 +92,18 @@ public class ClientCodeRequestFilter implements ContainerRequestFilter {
         if (completeUri == null) {
             String referer = rc.getHeaderString("Referer");
             if (referer != null && referer.startsWith(authorizationServiceUri)) {
-                completeUri = absoluteRequestUri;
+                JAXRSUtils.getCurrentMessage().put(COMPLETE_URI_PROPERTY, absoluteRequestUri);
                 sameRedirectUri = true;
             }
         }
+        String theCompleteUri = getCompleteUri();
 
         if (isStartUriMatched(ui, absoluteRequestUri, sameRedirectUri)) {
             ClientTokenContext request = getClientTokenContext(rc);
             if (request != null) {
                 setClientCodeRequest(request);
-                if (completeUri != null) {
-                    rc.setRequestUri(URI.create(completeUri));
+                if (theCompleteUri != null) {
+                    rc.setRequestUri(URI.create(theCompleteUri));
                 }
                 // let the request continue if the token context is already available
                 return;
@@ -111,7 +116,7 @@ public class ClientCodeRequestFilter implements ContainerRequestFilter {
         // complete the code flow if possible
         MultivaluedMap<String, String> requestParams = toRequestState(rc, ui);
         if (codeResponseQueryParamsAvailable(requestParams)
-            && (completeUri == null || absoluteRequestUri.endsWith(completeUri))) {
+            && (theCompleteUri == null || absoluteRequestUri.endsWith(theCompleteUri))) {
             processCodeResponse(rc, ui, requestParams);
             checkSecurityContextEnd(rc, requestParams);
             // let the request continue
@@ -122,14 +127,15 @@ public class ClientCodeRequestFilter implements ContainerRequestFilter {
     }
 
     protected boolean isStartUriMatched(UriInfo ui, String absoluteRequestUri, boolean sameRedirectUri) {
+        String theCompleteUri = getCompleteUri();
         // If all request URIs can initiate a code flow then it is a match
         // unless the current request URI matches a non-null completeUri
-        if (startUri == null && completeUri != null && !absoluteRequestUri.endsWith(completeUri)) {
+        if (startUri == null && theCompleteUri != null && !absoluteRequestUri.endsWith(theCompleteUri)) {
             return true;
         }
         // If completeUri is null or startUri equals to it then check the code flow
         // response properties, if code parameters are set then it is the end of the flow
-        if (completeUri == null || startUri != null && startUri.equals(completeUri)) {
+        if (theCompleteUri == null || startUri != null && startUri.equals(theCompleteUri)) {
             MultivaluedMap<String, String> queries = ui.getQueryParameters();
             if (codeResponseQueryParamsAvailable(queries)) {
                 return false;
@@ -212,14 +218,30 @@ public class ClientCodeRequestFilter implements ContainerRequestFilter {
     }
 
     private URI getAbsoluteRedirectUri(UriInfo ui) {
+        String theCompleteUri = getCompleteUri();
         if (redirectUri != null) {
             return URI.create(redirectUri);
-        } else if (completeUri != null) {
-            return completeUri.startsWith("http") ? URI.create(completeUri)
-                : ui.getBaseUriBuilder().path(completeUri).build();
+        } else if (theCompleteUri != null) {
+            return theCompleteUri.startsWith("http") ? URI.create(theCompleteUri)
+                : ui.getBaseUriBuilder().path(theCompleteUri).build();
         } else {
             return ui.getAbsolutePath();
         }
+    }
+
+    /**
+     * Returns the configured complete URI, or the one derived from the Referer header of the
+     * current request when none is configured. The derived value belongs to a single request:
+     * this filter is a singleton, so storing it in the completeUri field would make the first
+     * request that carries such a Referer decide the redirect URI, and the request URI rewrite
+     * above, for every later request and every other user.
+     */
+    private String getCompleteUri() {
+        if (completeUri != null) {
+            return completeUri;
+        }
+        Message m = JAXRSUtils.getCurrentMessage();
+        return m == null ? null : (String)m.get(COMPLETE_URI_PROPERTY);
     }
 
     protected void processCodeResponse(ContainerRequestContext rc,
