@@ -21,6 +21,12 @@ package org.apache.cxf.ws.eventing.integration;
 
 import java.io.IOException;
 
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+
+import jakarta.xml.ws.soap.SOAPFaultException;
+import org.apache.cxf.helpers.DOMUtils;
+import org.apache.cxf.ws.addressing.ReferenceParametersType;
 import org.apache.cxf.ws.eventing.DeliveryType;
 import org.apache.cxf.ws.eventing.ExpirationType;
 import org.apache.cxf.ws.eventing.GetStatus;
@@ -32,11 +38,13 @@ import org.apache.cxf.ws.eventing.Unsubscribe;
 import org.apache.cxf.ws.eventing.UnsubscribeResponse;
 import org.apache.cxf.ws.eventing.base.SimpleEventingIntegrationTest;
 import org.apache.cxf.ws.eventing.manager.SubscriptionManagerEndpoint;
+import org.apache.cxf.ws.eventing.shared.EventingConstants;
 import org.apache.cxf.ws.eventing.shared.faults.UnknownSubscription;
 import org.apache.cxf.ws.eventing.shared.utils.DurationAndDateUtil;
 
 import org.junit.Assert;
 import org.junit.Test;
+import org.junit.function.ThrowingRunnable;
 
 
 
@@ -46,6 +54,11 @@ import org.junit.Test;
  * possible operations on the Subscription Manager to manage it.
  */
 public class SubscriptionManagementTest extends SimpleEventingIntegrationTest {
+
+    private static final String[] UNKNOWN_IDS = {
+        "7a1b2c3d-0000-4000-8000-000000000000",
+        "not-a-uuid"
+    };
 
     /**
      * Creates a subscription and then retrieves its status from the Subscription Manager.
@@ -179,5 +192,53 @@ public class SubscriptionManagementTest extends SimpleEventingIntegrationTest {
                 expirationAfter.equals(expirationBefore));
     }
 
+    /**
+     * An id that is not a UUID cannot belong to any subscription, so the Subscription Manager
+     * should answer it in the same way as a UUID that is not registered.
+     */
+    @Test
+    public void getStatusOfUnknownSubscription() {
+        for (String id : UNKNOWN_IDS) {
+            SubscriptionManagerEndpoint client = createSubscriptionManagerClient(id);
+            assertUnknownSubscription(id, () -> client.getStatusOp(new GetStatus()));
+        }
+    }
+
+    @Test
+    public void renewUnknownSubscription() {
+        Renew renewRequest = new Renew();
+        ExpirationType renewExp = new ExpirationType();
+        renewExp.setValue("PT10M0S");
+        renewRequest.setExpires(renewExp);
+        for (String id : UNKNOWN_IDS) {
+            SubscriptionManagerEndpoint client = createSubscriptionManagerClient(id);
+            assertUnknownSubscription(id, () -> client.renewOp(renewRequest));
+        }
+    }
+
+    @Test
+    public void unsubscribeUnknownSubscription() {
+        for (String id : UNKNOWN_IDS) {
+            SubscriptionManagerEndpoint client = createSubscriptionManagerClient(id);
+            assertUnknownSubscription(id, () -> client.unsubscribeOp(new Unsubscribe()));
+        }
+    }
+
+    private SubscriptionManagerEndpoint createSubscriptionManagerClient(String subscriptionId) {
+        Document doc = DOMUtils.createDocument();
+        Element idElement = doc.createElementNS(EventingConstants.SUBSCRIPTION_ID_DEFAULT_NAMESPACE,
+                EventingConstants.SUBSCRIPTION_ID_DEFAULT_ELEMENT_NAME);
+        idElement.setTextContent(subscriptionId);
+        ReferenceParametersType params = new ReferenceParametersType();
+        params.getAny().add(idElement);
+        return createSubscriptionManagerClient(params);
+    }
+
+    private static void assertUnknownSubscription(String id, ThrowingRunnable operation) {
+        SOAPFaultException ex = Assert.assertThrows(SOAPFaultException.class, operation);
+        Assert.assertEquals("Fault code for id " + id, UnknownSubscription.LOCAL_PART,
+                ex.getFault().getFaultCodeAsQName().getLocalPart());
+        Assert.assertEquals(UnknownSubscription.REASON, ex.getFault().getFaultString());
+    }
 
 }
