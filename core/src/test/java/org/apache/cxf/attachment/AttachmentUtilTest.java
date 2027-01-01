@@ -27,6 +27,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -42,6 +43,7 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -444,6 +446,19 @@ public class AttachmentUtilTest {
         // a NUL is replaced rather than dropped, so the part keeps a usable name
         assertEquals("shell.jsp_.png",
             createAttachmentName("form-data; name=\"file\"; filename=\"shell.jsp\u0000.png\""));
+    }
+
+    @Test
+    public void testDecodeUnderTurkishLocale() throws IOException {
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            ByteArrayInputStream in = new ByteArrayInputStream(new byte[0]);
+            assertSame(in, AttachmentUtil.decode(in, "BINARY"));
+            assertSame(in, AttachmentUtil.decode(in, "8BIT"));
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
     }
 
     private static String createAttachmentName(String cd) throws IOException {

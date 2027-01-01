@@ -25,6 +25,7 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Array;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Locale;
 
 import org.apache.cxf.validation.BeanValidationProvider;
 import org.apache.cxf.validation.ValidationConfiguration;
@@ -150,6 +151,18 @@ public class PackageUtilsTest {
         // a leading character that is not valid anywhere in an identifier must not survive
         assertEquals("org.apache.cxf.__a.__b.__",
                 PackageUtils.getPackageNameByNameSpaceURI("http://cxf.apache.org/\"a/;b/{"));
+    }
+
+    @Test
+    public void testGetPackageNameByNameSpaceURIUnderTurkishLocale() {
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            assertEquals("org.apache.cxf.invoice",
+                    PackageUtils.getPackageNameByNameSpaceURI("http://cxf.apache.org/INVOICE"));
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
     }
 
     @Test

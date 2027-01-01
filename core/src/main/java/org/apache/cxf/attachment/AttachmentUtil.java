@@ -40,6 +40,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -484,7 +485,7 @@ public final class AttachmentUtil {
         if (encoding == null) {
             return in;
         }
-        encoding = encoding.toLowerCase();
+        encoding = encoding.toLowerCase(Locale.ROOT);
 
         // some encodings are just pass-throughs, with no real decoding.
         if (BINARY.equals(encoding)
