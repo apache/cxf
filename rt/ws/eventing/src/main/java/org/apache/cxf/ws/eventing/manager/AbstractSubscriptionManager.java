@@ -55,7 +55,7 @@ public abstract class AbstractSubscriptionManager implements SubscriptionManager
         String uuid = retrieveSubscriptionUUID();
         LOG.info("received Renew message for UUID=" + uuid);
         ExpirationType expiration = getSubscriptionManagerBackend()
-                .renew(UUID.fromString(uuid), body.getExpires());
+                .renew(parseSubscriptionUUID(uuid), body.getExpires());
         response.setGrantedExpires(expiration);
         LOG.info("Extended subscription for UUID=" + uuid + " to " + expiration.getValue());
         return response;
@@ -76,7 +76,7 @@ public abstract class AbstractSubscriptionManager implements SubscriptionManager
     public UnsubscribeResponse unsubscribeOp(Unsubscribe body) {
         String uuid = retrieveSubscriptionUUID();
         LOG.info("received Unsubscribe message for UUID=" + uuid);
-        getSubscriptionManagerBackend().unsubscribeTicket(UUID.fromString(uuid));
+        getSubscriptionManagerBackend().unsubscribeTicket(parseSubscriptionUUID(uuid));
         LOG.info("successfully removed subscription with UUID " + uuid);
         return new UnsubscribeResponse();
     }
@@ -109,12 +109,22 @@ public abstract class AbstractSubscriptionManager implements SubscriptionManager
      * @return the SubscriptionTicket, or throws UnknownSubscription fault if no such subscription exists
      */
     protected SubscriptionTicket obtainTicketFromDatabaseOrThrowFault(String uuid) {
-        SubscriptionTicket ticket = getSubscriptionManagerBackend().findTicket(UUID.fromString(uuid));
+        SubscriptionTicket ticket = getSubscriptionManagerBackend().findTicket(parseSubscriptionUUID(uuid));
         if (ticket == null) {
             LOG.severe("Unknown ticket UUID: " + uuid);
             throw new UnknownSubscription();
         }
         return ticket;
+    }
+
+    private static UUID parseSubscriptionUUID(String uuid) {
+        try {
+            return UUID.fromString(uuid);
+        } catch (IllegalArgumentException ex) {
+            // subscription ids are always UUIDs, so no subscription can have this id
+            LOG.severe("Invalid subscription UUID: " + uuid);
+            throw new UnknownSubscription();
+        }
     }
 
 }
