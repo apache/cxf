@@ -108,9 +108,10 @@ public class MaskSensitiveHelper {
                                     final String replacementTemplate,
                                     final String sensitiveName,
                                     final Set<ReplacementPair> replacements) {
-        final String matchPatternXML = matchPatternTemplate.replaceAll(ELEMENT_NAME_TEMPLATE, sensitiveName);
-        final String replacementXML = replacementTemplate.replaceAll(ELEMENT_NAME_TEMPLATE, sensitiveName);
-        replacements.add(new ReplacementPair(matchPatternXML, replacementXML));
+        final String matchPattern = matchPatternTemplate.replace(ELEMENT_NAME_TEMPLATE, Pattern.quote(sensitiveName));
+        final String replacement = replacementTemplate.replace(ELEMENT_NAME_TEMPLATE,
+            escapeForReplacement(sensitiveName));
+        replacements.add(new ReplacementPair(matchPattern, replacement));
     }
 
     public String maskSensitiveElements(
