@@ -24,8 +24,11 @@ import javax.xml.namespace.QName;
 
 import org.apache.cxf.binding.corba.CorbaBindingException;
 import org.apache.cxf.binding.corba.CorbaTypeMap;
+import org.apache.cxf.binding.corba.wsdl.CaseType;
 import org.apache.cxf.binding.corba.wsdl.CorbaConstants;
 import org.apache.cxf.binding.corba.wsdl.CorbaType;
+import org.apache.cxf.binding.corba.wsdl.Union;
+import org.apache.cxf.binding.corba.wsdl.Unionbranch;
 import org.omg.CORBA.ORB;
 import org.omg.CORBA.TCKind;
 import org.omg.CORBA.TypeCode;
@@ -34,7 +37,9 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -218,4 +223,55 @@ public class CorbaUtilsTest {
 
     }
 
+    @Test
+    public void testUnionUnsignedShortLabels() throws Exception {
+        TypeCode tc = getUnionTypeCode(CorbaConstants.NT_CORBA_USHORT, "0", "40000", "65535");
+        assertEquals(0, tc.member_label(0).extract_ushort());
+        assertEquals((short)40000, tc.member_label(1).extract_ushort());
+        assertEquals((short)65535, tc.member_label(2).extract_ushort());
+    }
+
+    @Test
+    public void testUnionUnsignedLongLabels() throws Exception {
+        TypeCode tc = getUnionTypeCode(CorbaConstants.NT_CORBA_ULONG, "0", "3000000000", "4294967295");
+        assertEquals(0, tc.member_label(0).extract_ulong());
+        assertEquals((int)3000000000L, tc.member_label(1).extract_ulong());
+        assertEquals((int)4294967295L, tc.member_label(2).extract_ulong());
+    }
+
+    @Test
+    public void testUnionUnsignedLongLongLabels() throws Exception {
+        TypeCode tc = getUnionTypeCode(CorbaConstants.NT_CORBA_ULONGLONG,
+                                       "0", "9223372036854775808", "18446744073709551615");
+        assertEquals(0L, tc.member_label(0).extract_ulonglong());
+        assertEquals(Long.MIN_VALUE, tc.member_label(1).extract_ulonglong());
+        assertEquals(-1L, tc.member_label(2).extract_ulonglong());
+    }
+
+    @Test
+    public void testUnionUnsignedLabelsOutOfRange() {
+        assertThrows(NumberFormatException.class,
+            () -> getUnionTypeCode(CorbaConstants.NT_CORBA_USHORT, "65536"));
+        assertThrows(NumberFormatException.class,
+            () -> getUnionTypeCode(CorbaConstants.NT_CORBA_ULONG, "4294967296"));
+        assertThrows(NumberFormatException.class,
+            () -> getUnionTypeCode(CorbaConstants.NT_CORBA_ULONGLONG, "18446744073709551616"));
+    }
+
+    private static TypeCode getUnionTypeCode(QName discriminator, String... labels) {
+        Union union = new Union();
+        union.setName("TestUnion");
+        union.setRepositoryID("IDL:TestUnion:1.0");
+        union.setDiscriminator(discriminator);
+        for (String label : labels) {
+            CaseType caseType = new CaseType();
+            caseType.setLabel(label);
+            Unionbranch branch = new Unionbranch();
+            branch.setName("branch" + label);
+            branch.setIdltype(CorbaConstants.NT_CORBA_LONG);
+            branch.getCase().add(caseType);
+            union.getUnionbranch().add(branch);
+        }
+        return CorbaUtils.getUnionTypeCode(orb, union, new CorbaTypeMap("dud:namespace"), new Stack<>());
+    }
 }
