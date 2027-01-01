@@ -349,9 +349,9 @@ public final class EndpointReferenceUtils {
         for (Object obj : metadata.getAny()) {
             if (obj instanceof Element) {
                 Node node = (Element)obj;
-                if ((node.getNamespaceURI().equals(JAXWSAConstants.NS_WSAW)
-                    || node.getNamespaceURI().equals(NS_WSAW_2005)
-                    || node.getNamespaceURI().equals(JAXWSAConstants.NS_WSAM))
+                if ((JAXWSAConstants.NS_WSAW.equals(node.getNamespaceURI())
+                    || NS_WSAW_2005.equals(node.getNamespaceURI())
+                    || JAXWSAConstants.NS_WSAM.equals(node.getNamespaceURI()))
                     && "ServiceName".equals(node.getLocalName())) {
                     String content = node.getTextContent();
                     String namespaceURI = node.getFirstChild().getNamespaceURI();
@@ -389,9 +389,9 @@ public final class EndpointReferenceUtils {
             for (Object obj : metadata.getAny()) {
                 if (obj instanceof Element) {
                     Node node = (Element)obj;
-                    if ((node.getNamespaceURI().equals(JAXWSAConstants.NS_WSAW)
-                        || node.getNamespaceURI().equals(NS_WSAW_2005)
-                        || node.getNamespaceURI().equals(JAXWSAConstants.NS_WSAM))
+                    if ((JAXWSAConstants.NS_WSAW.equals(node.getNamespaceURI())
+                        || NS_WSAW_2005.equals(node.getNamespaceURI())
+                        || JAXWSAConstants.NS_WSAM.equals(node.getNamespaceURI()))
                         && node.getNodeName().contains("ServiceName")) {
                         Node item = node.getAttributes().getNamedItem("EndpointName");
                         return item != null ? item.getTextContent() : null;
@@ -421,9 +421,9 @@ public final class EndpointReferenceUtils {
                 if (obj instanceof Element) {
                     Element node = (Element)obj;
                     if (node.getNodeName().contains("ServiceName")
-                        && (node.getNamespaceURI().equals(JAXWSAConstants.NS_WSAW)
-                        || node.getNamespaceURI().equals(NS_WSAW_2005)
-                        || node.getNamespaceURI().equals(JAXWSAConstants.NS_WSAM))) {
+                        && (JAXWSAConstants.NS_WSAW.equals(node.getNamespaceURI())
+                        || NS_WSAW_2005.equals(node.getNamespaceURI())
+                        || JAXWSAConstants.NS_WSAM.equals(node.getNamespaceURI()))) {
                         node.setAttribute(JAXWSAConstants.WSAM_ENDPOINT_NAME, portName);
                     }
                 } else if (obj instanceof JAXBElement) {
@@ -466,8 +466,8 @@ public final class EndpointReferenceUtils {
         for (Object obj : metadata.getAny()) {
             if (obj instanceof Element) {
                 Node node = (Element)obj;
-                if ((node.getNamespaceURI().equals(JAXWSAConstants.NS_WSAW)
-                    || node.getNamespaceURI().equals(JAXWSAConstants.NS_WSAM))
+                if ((JAXWSAConstants.NS_WSAW.equals(node.getNamespaceURI())
+                    || JAXWSAConstants.NS_WSAM.equals(node.getNamespaceURI()))
                     && node.getNodeName().contains("InterfaceName")) {
 
                     String content = node.getTextContent();

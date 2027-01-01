@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import javax.xml.namespace.QName;
 import javax.xml.validation.Schema;
 
 import org.w3c.dom.Document;
@@ -42,8 +43,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class EndpointReferenceUtilsTest {
@@ -161,6 +164,41 @@ public class EndpointReferenceUtilsTest {
                 System.setProperty(ALLOWED_SCHEMES_PROPERTY, previous);
             }
         }
+    }
+
+    @Test
+    public void testMetadataElementWithoutNamespaceIsSkipped() throws Exception {
+        EndpointReferenceType ref = createReferenceWithUnqualifiedElement();
+
+        assertNull(EndpointReferenceUtils.getServiceName(ref, null));
+        assertNull(EndpointReferenceUtils.getPortName(ref));
+        assertNull(EndpointReferenceUtils.getInterfaceName(ref, null));
+    }
+
+    @Test
+    public void testMetadataAfterElementWithoutNamespaceIsFound() throws Exception {
+        QName serviceName = new QName(NAMESPACE, "Service");
+        QName interfaceName = new QName(NAMESPACE, "Interface");
+        EndpointReferenceType ref = createReferenceWithUnqualifiedElement();
+        EndpointReferenceUtils.setServiceAndPortName(ref, serviceName, "Port");
+        EndpointReferenceUtils.setInterfaceName(ref, interfaceName);
+
+        assertEquals(serviceName, EndpointReferenceUtils.getServiceName(ref, null));
+        assertEquals("Port", EndpointReferenceUtils.getPortName(ref));
+        assertEquals(interfaceName, EndpointReferenceUtils.getInterfaceName(ref, null));
+
+        EndpointReferenceUtils.setPortName(ref, "OtherPort");
+        assertEquals("OtherPort", EndpointReferenceUtils.getPortName(ref));
+    }
+
+    private EndpointReferenceType createReferenceWithUnqualifiedElement() throws Exception {
+        String xml = "<ServiceName>Unqualified</ServiceName>";
+        Document doc = StaxUtils.read(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+        MetadataType metadata = new MetadataType();
+        metadata.getAny().add(doc.getDocumentElement());
+        EndpointReferenceType ref = new EndpointReferenceType();
+        ref.setMetadata(metadata);
+        return ref;
     }
 
     /**
