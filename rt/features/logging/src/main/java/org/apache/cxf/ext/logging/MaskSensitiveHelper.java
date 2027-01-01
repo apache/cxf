@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.cxf.message.Message;
@@ -51,6 +52,11 @@ public class MaskSensitiveHelper {
             "(\\b(?:" + PATTERN_XML_NAMESPACE_PREFIX + ":)?" + ATTR_NAME_TEMPLATE + ")\\s*=\\s*(\"|')(.*?)(\\2)";
     private static final String REPLACEMENT_XML_ATTR_TEMPLATE = "$1=$2XXX$4";
 
+    // For a message that was cut. Groups: 1=start of a comment, CDATA or instruction, 2=tag name, with the slash of an
+    // end tag, 3=slash before the '>' of an empty element, 4=open quote of an attribute value
+    private static final Pattern XML_TOKEN =
+        Pattern.compile("(<!--|<!\\[CDATA\\[|<\\?)|<(/?[^\\s<>/!?]+)|(/?)>|=\\s*([\"'])");
+
     private static final String XML_CONTENT = "xml";
     private static final String HTML_CONTENT = "html";
     private static final String JSON_CONTENT = "json";
@@ -68,15 +74,20 @@ public class MaskSensitiveHelper {
     private final Set<ReplacementPair> replacementsXMLElements = new HashSet<>();
     private final Set<ReplacementPair> replacementsJSON = new HashSet<>();
     private final Set<ReplacementPair> replacementsXMLAttributes = new HashSet<>();
+    private final Set<Pattern> sensitiveXMLElementNames = new HashSet<>();
+    private final Set<Pattern> sensitiveXMLAttributeNames = new HashSet<>();
 
     public void setSensitiveElementNames(final Set<String> sensitiveElementNames) {
         replacementsXMLElements.clear();
         replacementsJSON.clear();
+        sensitiveXMLElementNames.clear();
         addSensitiveElementNames(sensitiveElementNames);
     }
 
     public void addSensitiveElementNames(final Set<String> sensitiveElementNames) {
         for (final String sensitiveName : sensitiveElementNames) {
+            sensitiveXMLElementNames.add(
+                Pattern.compile("\\A(?:" + PATTERN_XML_NAMESPACE_PREFIX + ":)?(?:" + sensitiveName + ")\\z"));
             addReplacementPair(MATCH_PATTERN_XML_TEMPLATE, REPLACEMENT_XML_TEMPLATE,
                 sensitiveName, replacementsXMLElements);
             addReplacementPair(MATCH_PATTERN_JSON_TEMPLATE_ARRAY, REPLACEMENT_JSON_TEMPLATE_ARRAY,
@@ -95,12 +106,14 @@ public class MaskSensitiveHelper {
             final String match = MATCH_PATTERN_XML_ATTR_TEMPLATE.replace(ATTR_NAME_TEMPLATE, Pattern.quote(attr));
             final String repl  = REPLACEMENT_XML_ATTR_TEMPLATE.replace(ATTR_NAME_TEMPLATE, escapeForReplacement(attr));
             replacementsXMLAttributes.add(new ReplacementPair(match, repl));
+            sensitiveXMLAttributeNames.add(Pattern.compile("\\b" + Pattern.quote(attr) + "\\s*\\z"));
         }
     }
 
     /** Optional convenience resetter if you want it. */
     public void setSensitiveAttributeNames(final Set<String> sensitiveAttributeNames) {
         replacementsXMLAttributes.clear();
+        sensitiveXMLAttributeNames.clear();
         addSensitiveAttributeNames(sensitiveAttributeNames);
     }
 
@@ -126,8 +139,7 @@ public class MaskSensitiveHelper {
             return originalLogString;
         }
         final String lowerCaseContentType = contentType.toLowerCase();
-        if (lowerCaseContentType.contains(XML_CONTENT)
-                || lowerCaseContentType.contains(HTML_CONTENT)) {
+        if (isXmlOrHtml(lowerCaseContentType)) {
             String replacedElement = applyMasks(originalLogString, replacementsXMLElements);
             return replacedElement == null ? replacedElement 
                 : applyMasks(replacedElement, replacementsXMLAttributes);
@@ -135,6 +147,84 @@ public class MaskSensitiveHelper {
             return applyMasks(originalLogString, replacementsJSON);
         }
         return originalLogString;
+    }
+
+    /**
+     * Masks the XML/HTML value that was cut because the message is longer than the limit of the log: a sensitive
+     * element without its end tag, or a sensitive attribute without its closing quote, is masked up to the end.
+     * To be called before {@link #maskSensitiveElements(Message, String)}, and only if the message was truncated.
+     */
+    public String maskTruncatedValue(final Message message, final String xml) {
+        final String contentType = (String) message.get(Message.CONTENT_TYPE);
+        if (sensitiveXMLElementNames.isEmpty() && sensitiveXMLAttributeNames.isEmpty()
+            || contentType == null || !isXmlOrHtml(contentType.toLowerCase())) {
+            return xml;
+        }
+        final StringBuilder masked = new StringBuilder();
+        int copied = 0; // everything before this index is already in "masked"
+        String tag = null; // the current tag
+        String openName = null; // the outermost sensitive element that is open
+        int openIndex = 0; // the end of its start tag in "masked"
+        int depth = 0;
+        final Matcher token = XML_TOKEN.matcher(xml);
+        int next = 0;
+        while (next != -1 && token.find(next)) {
+            final int previous = next;
+            next = token.end();
+            if (token.group(1) != null) {
+                if (openName != null) { // an end tag in here does not close the element
+                    final String start = token.group(1);
+                    next = xml.indexOf("<!--".equals(start) ? "-->" : "<?".equals(start) ? "?>" : "]]>", next);
+                }
+            } else if (token.group(2) != null) {
+                tag = token.group(2);
+            } else if (token.group(4) != null) {
+                final int end = xml.indexOf(token.group(4), next);
+                final String value = xml.substring(next, end == -1 ? xml.length() : end);
+                if (end != -1 && value.indexOf('<') != -1) {
+                    continue; // a quote in the text
+                }
+                if (matchesAny(sensitiveXMLAttributeNames, xml.substring(previous, token.start()))) {
+                    masked.append(xml, copied, next).append("XXX");
+                    copied = next + value.length();
+                    next = end;
+                } else if (end != -1) {
+                    next = end;
+                }
+            } else if (tag != null) {
+                if (token.group(3).isEmpty()) {
+                    if (openName == null && matchesAny(sensitiveXMLElementNames, tag)) {
+                        openName = tag;
+                        openIndex = masked.length() + next - copied;
+                        depth = 1;
+                    } else if (tag.equals(openName)) {
+                        depth++;
+                    } else if (tag.equals("/" + openName) && --depth == 0) {
+                        openName = null;
+                    }
+                }
+                tag = null;
+            }
+        }
+        masked.append(xml, copied, xml.length());
+        if (openName != null) {
+            masked.setLength(openIndex);
+            masked.append("XXX");
+        }
+        return masked.toString();
+    }
+
+    private static boolean matchesAny(final Set<Pattern> patterns, final String text) {
+        for (final Pattern pattern : patterns) {
+            if (pattern.matcher(text).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isXmlOrHtml(final String lowerCaseContentType) {
+        return lowerCaseContentType.contains(XML_CONTENT) || lowerCaseContentType.contains(HTML_CONTENT);
     }
 
     public void maskHeaders(

@@ -96,7 +96,7 @@ public class LoggingInInterceptor extends AbstractLoggingInterceptor {
         } else {
             event.setPayload(AbstractLoggingInterceptor.CONTENT_SUPPRESSED);
         }
-        String maskedContent = maskSensitiveElements(message, event.getPayload());
+        String maskedContent = maskSensitiveElements(message, event.getPayload(), event.isTruncated());
         if (!logBinary) {
             maskedContent = stripBinaryParts(event, maskedContent);
         }
