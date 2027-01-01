@@ -356,15 +356,24 @@ public class OAuth2FiltersTest extends AbstractBusClientServerTestBase {
         assertNotNull(receivedLocation);
         String code = OAuth2TestUtils.getSubstring(receivedLocation.getQuery(), "code");
         String state = OAuth2TestUtils.getSubstring(receivedLocation.getQuery(), "state");
+        String issuer = OAuth2TestUtils.getSubstring(receivedLocation.getQuery(), "iss");
+        assertEquals("https://localhost:" + OAUTH_PORT, issuer);
+
+        partnerClient.query("code", code);
+        partnerClient.query("state", state);
+
+        // The response of another authorization server must be rejected
+        partnerClient.query("iss", "https://localhost:" + PARTNER_PORT);
+        try (Response mixedUpResponse = partnerClient.accept("application/xml").post(new Book("book", 123L))) {
+            assertEquals(401, mixedUpResponse.getStatus());
+        }
 
         // Add Referer
         String referer = "https://localhost:" + OAUTH_PORT + "/services/authorize";
         partnerClient.header("Referer", referer);
 
         // Now invoke back on the service using the authorization code
-        partnerClient.query("code", code);
-        partnerClient.query("state", state);
-
+        partnerClient.replaceQueryParam("iss", issuer);
         Response serviceResponse = partnerClient.accept("application/xml").post(new Book("book", 123L));
         assertEquals(serviceResponse.getStatus(), 200);
         Book returnedBook = serviceResponse.readEntity(Book.class);

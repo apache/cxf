@@ -22,6 +22,7 @@ package org.apache.cxf.rs.security.oauth2.common;
 public class FormAuthorizationResponse extends AbstractAuthorizationResponse {
     private String redirectUri;
     private String state;
+    private String issuer;
     public String getRedirectUri() {
         return redirectUri;
     }
@@ -36,5 +37,13 @@ public class FormAuthorizationResponse extends AbstractAuthorizationResponse {
 
     public void setState(String state) {
         this.state = state;
+    }
+
+    public String getIssuer() {
+        return issuer;
+    }
+
+    public void setIssuer(String issuer) {
+        this.issuer = issuer;
     }
 }

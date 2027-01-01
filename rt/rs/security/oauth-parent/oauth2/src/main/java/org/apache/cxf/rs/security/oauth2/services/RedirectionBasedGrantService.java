@@ -72,6 +72,7 @@ public abstract class RedirectionBasedGrantService extends AbstractOAuthService 
     private List<String> scopesRequiringNoConsent;
     private boolean supportSinglePageApplications = true;
     private boolean revokePreauthorizedTokenOnApproval = true;
+    private String issuer;
 
     protected RedirectionBasedGrantService(String supportedResponseType,
                                            String supportedGrantType) {
@@ -600,6 +601,25 @@ public abstract class RedirectionBasedGrantService extends AbstractOAuthService 
     public void setScopesRequiringNoConsent(List<String> scopesRequiringNoConsent) {
         this.scopesRequiringNoConsent = scopesRequiringNoConsent;
     }
+
+    public String getIssuer() {
+        return issuer;
+    }
+
+    /**
+     * Set the issuer identifier of this authorization server. If it is set then it is returned
+     * in the "iss" parameter of every authorization response, including the error responses, which
+     * lets a client working with several authorization servers detect the mix-up attacks.
+     * It must be identical to the "issuer" value in the metadata of this authorization server.
+     * It is not set by default.
+     *
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc9207">RFC 9207</a>
+     * @param issuer the issuer identifier, an https URL without the query and fragment components
+     */
+    public void setIssuer(String issuer) {
+        this.issuer = issuer;
+    }
+
     public void setSupportSinglePageApplications(boolean supportSinglePageApplications) {
         this.supportSinglePageApplications = supportSinglePageApplications;
     }

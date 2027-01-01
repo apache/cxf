@@ -103,6 +103,7 @@ public class OidcHybridService extends OidcImplicitService {
         response.setResponseType(state.getResponseType());
         response.setRedirectUri(state.getRedirectUri());
         response.setState(state.getState());
+        response.setIssuer(getIssuer());
         response.setImplicitResponse(implResp);
         if (codeGrant != null) {
             response.setCode(codeGrant.getCode());
